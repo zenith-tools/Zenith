@@ -1,4 +1,4 @@
-[zenith-banner.png]
+​![Zenith banner](zenith-banner.png)
 
 # Zenith
 
