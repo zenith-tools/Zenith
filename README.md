@@ -60,7 +60,7 @@ Custom telescopes, camera sensors, and observing lists persist inside browser `l
 
 ## Target catalog
 
-Search **99 built-in J2000 objects** by common name, Messier, NGC, IC, Caldwell, or Bayer designation, or enter custom RA/DEC coordinates directly.
+Search **many built-in J2000 objects** by common name, Messier, NGC, IC, Caldwell, or Bayer designation, or enter custom RA/DEC coordinates directly.
 
 | Category | Count | Included examples |
 | :--- | :---: | :--- |
