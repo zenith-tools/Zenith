@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zenith — Deep-Sky Framing &amp; Optics Simulator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.min.css" />
+  <script src="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js" charset="utf-8"></script>
+  <style>
+    :root {
+      --bg-void: #070b12;
+      --bg-glass: rgba(13, 19, 32, 0.86);
+      --bg-card: rgba(20, 29, 48, 0.72);
+      --bg-input: rgba(7, 11, 18, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-bright: rgba(34, 211, 238, 0.42);
+      --accent: #22d3ee;
+      --accent-strong: #06b6d4;
+      --accent-soft: rgba(34, 211, 238, 0.14);
+      --amber: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Aladin Lite v3 WebGL2 Sky Viewport */
+    #aladin-lite-div {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      z-index: 1;
+    }
+    #aladin-lite-div .aladin-reticle,
+    #aladin-lite-div .aladin-location,
+    #aladin-lite-div .aladin-fov,
+    #aladin-lite-div .aladin-goto-box,
+    #aladin-lite-div .aladin-layers-control,
+    #aladin-lite-div .aladin-fullscreen-control,
+    #aladin-lite-div .aladin-zoom-control {
+      display: none !important;
+    }
+    #aladin-lite-div .aladin-logo-container {
+      bottom: 16px !important;
+      left: 28px !important;
+      right: auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      line-height: 0 !important;
+      opacity: 0.45;
+      transform: translateX(-50%) scale(0.7) !important;
+      transform-origin: bottom center !important;
+    }
+
+    #overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: block;
+      z-index: 2;
+    }
+
+    .glass-pill {
+      background: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .glass-panel {
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+    }
+
+    .stat-tile {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(148, 163, 184, 0.11);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    /* Sleek cyan sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #070b12;
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #070b12;
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2);
+      cursor: pointer;
+    }
+
+    /* Pill toggle switch */
+    .z-toggle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.26);
+      transition: background 0.18s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .z-toggle.active {
+      background: var(--accent-strong);
+    }
+    .z-toggle::after {
+      content: "";
+      position: absolute;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      transition: transform 0.18s ease;
+    }
+    .z-toggle.active::after {
+      transform: translateX(18px);
+      background: #fff;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+
+    .tool-btn, #btn-fullscreen {
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .tool-btn:hover, #btn-fullscreen:hover {
+        color: #ffffff;
+        background-color: rgba(255, 255, 255, 0.06);
+      }
+    }
+    .badge-ok { background: rgba(34, 211, 238, 0.14); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.35); }
+    .badge-warn { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-info { background: rgba(129, 140, 248, 0.14); color: #a5b4fc; border: 1px solid rgba(129, 140, 248, 0.35); }
+
+    @media (min-width: 640px) {
+      #aladin-lite-div .aladin-logo-container {
+        bottom: 16px !important;
+        left: 28px !important;
+      }
+    }
+  </style>
+</head>
+<body class="relative h-screen w-screen overflow-hidden select-none">
+
+  <!-- REAL 60fps WEBGL2 SKY ENGINE -->
+  <div id="aladin-lite-div"></div>
+  <!-- TRANSPARENT RETICLE / MOSAIC / COMET / ANNOTATION OVERLAY -->
+  <canvas id="overlay-canvas"></canvas>
+
+  <!-- ANCHORED TOP BAR -->
+  <header class="absolute top-0 left-0 right-0 z-20 h-[52px] px-3 sm:px-4 flex items-center justify-between gap-2 bg-[#070b12]/90 backdrop-blur-xl border-b border-slate-400/20 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+    <!-- Top-Left: Bold Zenith Badge + Mode Switcher -->
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <div class="flex items-center gap-2 pr-2.5 sm:pr-3 border-r border-slate-400/20 shrink-0">
+        <!-- Original Zenith crosshair-ring mark (thickened for small-screen clarity) -->
+        <svg viewBox="0 0 24 24" class="w-6 h-6 sm:w-7 sm:h-7 shrink-0" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.5" />
+          <path d="M12 1.8v4.8M12 17.4v4.8M1.8 12h4.8M17.4 12h4.8" />
+          <circle cx="12" cy="12" r="2.4" fill="#22d3ee" stroke="none" />
+        </svg>
+        <span class="font-extrabold tracking-[0.12em] text-sm sm:text-[15px] text-white">ZENITH</span>
+      </div>
+
+      <div class="flex items-center gap-0.5 bg-white/[0.04] border border-slate-400/15 rounded-full p-0.5" role="tablist" aria-label="Observing Mode">
+        <button id="mode-camera" class="mode-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition">
+          <i data-lucide="aperture" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Imaging</span>
+        </button>
+        <button id="mode-eyepiece" class="mode-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition">
+          <i data-lucide="circle-dot" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Visual</span>
+        </button>
+        <button id="mode-binoculars" class="mode-btn flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition">
+          <i data-lucide="binoculars" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Binos</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Top-Center (Desktop): Live Coordinates -->
+    <div class="hidden lg:flex items-center gap-2 bg-white/[0.04] border border-slate-400/15 rounded-full px-3.5 py-1 text-xs tabular-nums text-slate-200">
+      <span id="top-coords-pill">RA 5hr 35' 17", DEC -5° 23' 24" (J2000)</span>
+      <button id="btn-copy-top-coords" class="text-slate-400 hover:text-cyan-300 transition" title="Copy coordinates">
+        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <!-- Top-Right: Status + Stats + Recenter -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="hidden sm:flex items-center gap-1.5 bg-white/[0.04] border border-slate-400/15 rounded-full px-2.5 py-1 text-[11px] text-slate-300">
+        <span id="survey-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="survey-name-pill">DSS colored</span>
+        <span class="text-slate-500">·</span>
+        <span id="sky-fov-pill" class="tabular-nums">3.10°</span>
+      </div>
+      <button id="btn-toggle-stats" class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-cyan-300 bg-cyan-400/10 border border-cyan-400/35 hover:bg-cyan-400/20 transition">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+        <span>Stats</span>
+      </button>
+      <button id="btn-reset-view" class="rounded-full p-2 text-slate-300 bg-white/[0.04] border border-slate-400/15 hover:text-white hover:border-cyan-400/40 transition" title="Center on target &amp; fit framing">
+        <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- TOP TOOL STRIP (Anchored directly under header) -->
+  <nav class="absolute top-[52px] left-0 right-0 z-20 bg-[#0a101d]/88 backdrop-blur-xl border-b border-slate-400/15 shadow-[0_6px_18px_rgba(0,0,0,0.35)] px-2 sm:px-4 py-1 flex items-center sm:justify-center gap-0.5 overflow-x-auto no-scrollbar" aria-label="Zenith Tools">
+    <button data-panel="optics" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[60px]">
+      <i data-lucide="telescope" class="w-4 h-4 mb-0.5"></i>
+      <span id="chip-optics" class="text-[10px] leading-tight tabular-nums text-slate-400">357mm</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="sensor" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[62px]">
+      <i data-lucide="camera" class="w-4 h-4 mb-0.5"></i>
+      <span id="chip-sensor" class="text-[10px] leading-tight tabular-nums text-slate-400">11×6 mm</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="mosaic" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[56px]">
+      <i data-lucide="layout-grid" class="w-4 h-4 mb-0.5"></i>
+      <span id="chip-mosaic" class="text-[10px] leading-tight tabular-nums text-slate-400">1 × 1</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="target" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[66px] max-w-[92px]">
+      <i data-lucide="crosshair" class="w-4 h-4 mb-0.5"></i>
+      <span id="chip-target" class="text-[10px] leading-tight text-slate-400 truncate w-full text-center">Orion Neb</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="survey" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[56px]">
+      <i data-lucide="satellite" class="w-4 h-4 mb-0.5"></i>
+      <span class="text-[10px] leading-tight text-slate-400">Survey</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="comet" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[54px]">
+      <i data-lucide="sparkles" class="w-4 h-4 mb-0.5"></i>
+      <span class="text-[10px] leading-tight text-slate-400">Comet</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="lists" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[50px]">
+      <i data-lucide="bookmark" class="w-4 h-4 mb-0.5"></i>
+      <span class="text-[10px] leading-tight text-slate-400">Lists</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button data-panel="display" class="tool-btn shrink-0 flex flex-col items-center px-3 py-1.5 rounded-xl text-slate-300 transition min-w-[56px]">
+      <i data-lucide="sliders-horizontal" class="w-4 h-4 mb-0.5"></i>
+      <span class="text-[10px] leading-tight text-slate-400">Display</span>
+    </button>
+    <span class="h-6 w-px bg-slate-400/20 shrink-0 mx-0.5" aria-hidden="true"></span>
+    <button id="btn-fullscreen" class="shrink-0 flex flex-col items-center px-2.5 py-1.5 rounded-xl text-slate-300 transition min-w-[50px]" title="Toggle Fullscreen">
+      <i data-lucide="maximize" class="w-4 h-4 mb-0.5"></i>
+      <span class="text-[10px] leading-tight text-slate-400">Full</span>
+    </button>
+  </nav>
+
+  <!-- MOBILE COORDINATES PILL (Below Top Tool Bar) -->
+  <div class="lg:hidden absolute top-[110px] left-1/2 -translate-x-1/2 z-10 pointer-events-auto flex items-center gap-2 glass-pill rounded-full px-3 py-1 text-[11px] tabular-nums text-slate-200 whitespace-nowrap">
+    <span id="mobile-coords-pill">RA 5hr 35' 17", DEC -5° 23' 24" (J2000)</span>
+    <button id="btn-copy-mobile-coords" class="text-slate-400 hover:text-cyan-300"><i data-lucide="copy" class="w-3 h-3"></i></button>
+  </div>
+
+  <!-- FLOATING RIGHT ZOOM CONTROLS -->
+  <div class="absolute right-3 bottom-5 z-10 flex flex-col gap-1.5">
+    <button id="btn-zoom-in" class="w-9 h-9 rounded-full glass-pill flex items-center justify-center text-slate-200 hover:text-cyan-300 hover:border-cyan-400/40 transition" title="Zoom In">
+      <i data-lucide="plus" class="w-4 h-4"></i>
+    </button>
+    <button id="btn-zoom-out" class="w-9 h-9 rounded-full glass-pill flex items-center justify-center text-slate-200 hover:text-cyan-300 hover:border-cyan-400/40 transition" title="Zoom Out">
+      <i data-lucide="minus" class="w-4 h-4"></i>
+    </button>
+    <button id="btn-fit-fov" class="w-9 h-9 rounded-full glass-pill flex items-center justify-center text-slate-200 hover:text-cyan-300 hover:border-cyan-400/40 transition" title="Fit Framing">
+      <i data-lucide="scan" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+  <!-- FLOATING LEFT TOOL PANEL -->
+  <aside id="tool-drawer" class="hidden absolute z-30 left-2.5 right-2.5 sm:right-auto top-[142px] sm:top-[112px] bottom-3 sm:bottom-auto sm:w-[360px] sm:max-h-[calc(100vh-128px)] glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-400/15 bg-white/[0.02] shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <h2 id="drawer-title" class="text-xs font-bold tracking-[0.12em] uppercase text-slate-100">OPTICS</h2>
+        <button id="drawer-reset-btn" class="hidden text-amber-400 hover:text-amber-300 transition ml-1" title="Reset section">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <button id="drawer-close-btn" class="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition" aria-label="Close panel">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+    <div id="drawer-body" class="p-4 overflow-y-auto flex-1 space-y-3.5 text-sm"></div>
+  </aside>
+
+  <!-- FLOATING RIGHT SCIENTIFIC STATS PANEL -->
+  <aside id="stats-drawer" class="hidden absolute z-30 left-2.5 right-2.5 sm:left-auto top-[142px] sm:top-[112px] bottom-3 sm:bottom-4 sm:w-[340px] glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-400/15 bg-white/[0.02] shrink-0">
+      <div class="flex items-center gap-2">
+        <i data-lucide="flask-conical" class="w-4 h-4 text-cyan-400"></i>
+        <h2 class="text-xs font-bold tracking-[0.12em] uppercase text-slate-100">SCIENTIFIC STATS</h2>
+      </div>
+      <button id="stats-close-btn" class="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition" aria-label="Close stats">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+    <div id="stats-body" class="p-3.5 overflow-y-auto flex-1 space-y-3 text-xs"></div>
+  </aside>
+
+
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed top-[116px] left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full glass-pill border-cyan-400/40 text-xs font-medium text-cyan-100 shadow-2xl"></div>
+
+  <script>
+    // =========================================================================
+    // 1. PRESETS & CATALOG (Caldwell removed; custom scopes/cameras saved locally)
+    // =========================================================================
+    const BUILTIN_SCOPES = [
+      { id: 'sw72ed', name: 'Sky-Watcher Evostar 72ED', fl: 420, aperture: 72, obstruction: 0, barlowEnabled: true, barlow: 0.85 },
+      { id: 'redcat51', name: 'William Optics RedCat 51', fl: 250, aperture: 51, obstruction: 0, barlowEnabled: false, barlow: 1.0 },
+      { id: 'askar71f', name: 'Askar 71F Flat-Field APO', fl: 490, aperture: 71, obstruction: 0, barlowEnabled: false, barlow: 1.0 },
+      { id: 'esprit100', name: 'Sky-Watcher Esprit 100ED', fl: 550, aperture: 100, obstruction: 0, barlowEnabled: false, barlow: 1.0 },
+      { id: 'newt200', name: 'Newtonian 200/1000 mm f/5', fl: 1000, aperture: 200, obstruction: 26, barlowEnabled: false, barlow: 1.0 },
+      { id: 'edgehd8', name: 'Celestron EdgeHD 8" (203/2032)', fl: 2032, aperture: 203, obstruction: 34, barlowEnabled: true, barlow: 0.7 },
+      { id: 'seestar50', name: 'ZWO Seestar S50 (50/250)', fl: 250, aperture: 50, obstruction: 0, barlowEnabled: false, barlow: 1.0 }
+    ];
+
+    const BUILTIN_CAMERAS = [
+      { id: 'imx585', name: 'IMX585 (ASI585MC / Player One)', w: 11.2, h: 6.3, rw: 3840, rh: 2160 },
+      { id: 'imx533', name: 'IMX533 (ASI533MC/MM Pro)', w: 11.31, h: 11.31, rw: 3008, rh: 3008 },
+      { id: 'imx571', name: 'IMX571 APS-C (ASI2600MC/MM)', w: 23.5, h: 15.7, rw: 6248, rh: 4176 },
+      { id: 'imx455', name: 'IMX455 Full Frame (ASI6200)', w: 36.0, h: 24.0, rw: 9576, rh: 6388 },
+      { id: 'imx294', name: 'IMX294 4/3" (ASI294MC Pro)', w: 19.1, h: 13.0, rw: 4144, rh: 2822 },
+      { id: 'imx183', name: 'IMX183 1" (ASI183MM/MC Pro)', w: 13.2, h: 8.8, rw: 5496, rh: 3672 },
+      { id: 'imx462', name: 'IMX462 Planetary', w: 5.6, h: 3.2, rw: 1936, rh: 1096 },
+      { id: 'seestar_cam', name: 'IMX462 Seestar S50 (1080×1920)', w: 3.13, h: 5.57, rw: 1080, rh: 1920 },
+      { id: 'dslr_apsc', name: 'DSLR APS-C (22.3×14.9 mm)', w: 22.3, h: 14.9, rw: 6000, rh: 4000 },
+      { id: 'dslr_ff', name: 'DSLR Full Frame (36×24 mm)', w: 36.0, h: 24.0, rw: 6000, rh: 4000 }
+    ];
+
+    const EYEPIECE_PRESETS = [
+      { id: 'ep32', name: '32mm Plössl (52°)', fl: 32, afov: 52 },
+      { id: 'ep24u', name: '24mm ES68 / Panoptic (68°)', fl: 24, afov: 68 },
+      { id: 'ep14', name: '14mm ES82 (82°)', fl: 14, afov: 82 },
+      { id: 'ep13e', name: '13mm Ethos / XWA (100°)', fl: 13, afov: 100 },
+      { id: 'ep10', name: '10mm Plössl (50°)', fl: 10, afov: 50 },
+      { id: 'ep6', name: '6mm Planetary (66°)', fl: 6, afov: 66 }
+    ];
+
+    const BINO_PRESETS = [
+      { id: 'b7x50', name: '7×50 (7.1°)', aperture: 50, mag: 7, fovDeg: 7.1 },
+      { id: 'b8x42', name: '8×42 (8.1°)', aperture: 42, mag: 8, fovDeg: 8.1 },
+      { id: 'b10x50', name: '10×50 (6.5°)', aperture: 50, mag: 10, fovDeg: 6.5 },
+      { id: 'b15x70', name: '15×70 (4.4°)', aperture: 70, mag: 15, fovDeg: 4.4 },
+      { id: 'b20x80', name: '20×80 (3.2°)', aperture: 80, mag: 20, fovDeg: 3.2 },
+      { id: 'b25x100', name: '25×100 (2.5°)', aperture: 100, mag: 25, fovDeg: 2.5 }
+    ];
+
+    const SURVEYS = [
+      { id: 'P/DSS2/color', name: 'DSS colored' },
+      { id: 'P/DSS2/red', name: 'DSS2 Red' },
+      { id: 'P/DSS2/blue', name: 'DSS2 Blue' },
+      { id: 'P/2MASS/color', name: '2MASS Color (IR)' },
+      { id: 'P/allWISE/color', name: 'AllWISE Color (Mid-IR)' },
+      { id: 'P/Finkbeiner', name: 'Finkbeiner H-alpha' },
+      { id: 'P/SDSS9/color', name: 'SDSS9 Color' },
+      { id: 'P/Mellinger/color', name: 'Mellinger Color' }
+    ];
+
+    const DSO_CATALOG = [
+      { id: 'M42', name: 'Orion Nebula', alt: 'M42 / NGC 1976', ra: 83.8208, dec: -5.3900, type: 'Emission Nebula', sizeArcmin: [65, 60], mag: 4.0 },
+      { id: 'M31', name: 'Andromeda Galaxy', alt: 'M31 / NGC 224', ra: 10.6847, dec: 41.2688, type: 'Spiral Galaxy', sizeArcmin: [192, 62], mag: 3.4 },
+      { id: 'M45', name: 'Pleiades', alt: 'M45 / Seven Sisters', ra: 56.6008, dec: 24.1139, type: 'Open Cluster / Refl.', sizeArcmin: [110, 110], mag: 1.6 },
+      { id: 'M51', name: 'Whirlpool Galaxy', alt: 'M51 / NGC 5194', ra: 202.4696, dec: 47.1953, type: 'Spiral Galaxy', sizeArcmin: [11, 7], mag: 8.4 },
+      { id: 'M33', name: 'Triangulum Galaxy', alt: 'M33 / NGC 598', ra: 23.4621, dec: 30.6602, type: 'Spiral Galaxy', sizeArcmin: [71, 42], mag: 5.7 },
+      { id: 'M101', name: 'Pinwheel Galaxy', alt: 'M101 / NGC 5457', ra: 210.8024, dec: 54.3488, type: 'Spiral Galaxy', sizeArcmin: [29, 27], mag: 7.9 },
+      { id: 'M81', name: "Bode's Galaxy & M82", alt: 'M81 / NGC 3031', ra: 148.8882, dec: 69.0653, type: 'Spiral Galaxy', sizeArcmin: [27, 14], mag: 6.9 },
+      { id: 'M16', name: 'Eagle Nebula', alt: 'M16 / NGC 6611', ra: 274.6880, dec: -13.7920, type: 'Emission Nebula', sizeArcmin: [35, 28], mag: 6.0 },
+      { id: 'M8', name: 'Lagoon Nebula', alt: 'M8 / NGC 6523', ra: 270.9220, dec: -24.3800, type: 'Emission Nebula', sizeArcmin: [90, 40], mag: 6.0 },
+      { id: 'M20', name: 'Trifid Nebula', alt: 'M20 / NGC 6514', ra: 270.6460, dec: -23.0300, type: 'Emission / Refl.', sizeArcmin: [28, 28], mag: 6.3 },
+      { id: 'M27', name: 'Dumbbell Nebula', alt: 'M27 / NGC 6853', ra: 299.9015, dec: 22.7212, type: 'Planetary Nebula', sizeArcmin: [8, 5.7], mag: 7.5 },
+      { id: 'M57', name: 'Ring Nebula', alt: 'M57 / NGC 6720', ra: 283.3962, dec: 33.0291, type: 'Planetary Nebula', sizeArcmin: [1.4, 1.0], mag: 8.8 },
+      { id: 'M13', name: 'Hercules Cluster', alt: 'M13 / NGC 6205', ra: 250.4235, dec: 36.4613, type: 'Globular Cluster', sizeArcmin: [20, 20], mag: 5.8 },
+      { id: 'M1', name: 'Crab Nebula', alt: 'M1 / NGC 1952', ra: 83.6331, dec: 22.0145, type: 'Supernova Remnant', sizeArcmin: [6, 4], mag: 8.4 },
+      { id: 'M104', name: 'Sombrero Galaxy', alt: 'M104 / NGC 4594', ra: 189.9976, dec: -11.6231, type: 'Spiral Galaxy', sizeArcmin: [9, 4], mag: 8.0 },
+      { id: 'NGC7000', name: 'North America Nebula', alt: 'NGC 7000 / C20', ra: 314.6958, dec: 44.3300, type: 'Emission Nebula', sizeArcmin: [120, 100], mag: 4.0 },
+      { id: 'IC1805', name: 'Heart Nebula', alt: 'IC 1805 / Sh2-190', ra: 38.2100, dec: 61.4711, type: 'Emission Nebula', sizeArcmin: [150, 150], mag: 6.5 },
+      { id: 'IC1848', name: 'Soul Nebula', alt: 'IC 1848 / Sh2-199', ra: 42.8000, dec: 60.4000, type: 'Emission Nebula', sizeArcmin: [150, 75], mag: 6.5 },
+      { id: 'IC1396', name: "Elephant's Trunk Nebula", alt: 'IC 1396 / vdB 142', ra: 324.7450, dec: 57.5139, type: 'Emission Nebula', sizeArcmin: [170, 140], mag: 3.5 },
+      { id: 'IC434', name: 'Horsehead & Flame', alt: 'IC 434 / B33', ra: 85.2458, dec: -2.4583, type: 'Emission / Dark', sizeArcmin: [60, 10], mag: 7.3 },
+      { id: 'NGC2237', name: 'Rosette Nebula', alt: 'NGC 2237 / C49', ra: 98.0000, dec: 4.9500, type: 'Emission Nebula', sizeArcmin: [80, 60], mag: 9.0 },
+      { id: 'NGC1499', name: 'California Nebula', alt: 'NGC 1499 / Sh2-220', ra: 60.2000, dec: 36.4200, type: 'Emission Nebula', sizeArcmin: [160, 40], mag: 6.0 },
+      { id: 'NGC6992', name: 'Eastern Veil Nebula', alt: 'NGC 6992 / C33', ra: 313.9200, dec: 31.7100, type: 'Supernova Remnant', sizeArcmin: [60, 8], mag: 7.0 },
+      { id: 'NGC6960', name: 'Western Veil Nebula', alt: 'NGC 6960 / C34', ra: 311.4250, dec: 30.7167, type: 'Supernova Remnant', sizeArcmin: [70, 6], mag: 7.0 },
+      { id: 'NGC253', name: 'Sculptor Galaxy', alt: 'NGC 253 / C65', ra: 11.8880, dec: -25.2882, type: 'Spiral Galaxy', sizeArcmin: [27, 7], mag: 7.2 },
+      { id: 'NGC7293', name: 'Helix Nebula', alt: 'NGC 7293 / C63', ra: 337.4106, dec: -20.8371, type: 'Planetary Nebula', sizeArcmin: [25, 25], mag: 7.6 },
+      { id: 'NGC7635', name: 'Bubble Nebula', alt: 'NGC 7635 / C11', ra: 350.1960, dec: 61.2017, type: 'Emission Nebula', sizeArcmin: [15, 8], mag: 10.0 },
+      { id: 'NGC6888', name: 'Crescent Nebula', alt: 'NGC 6888 / C27', ra: 303.0275, dec: 38.3550, type: 'Emission Nebula', sizeArcmin: [18, 12], mag: 8.8 }
+    ];
+
+    // =========================================================================
+    // 2. STATE & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      scopes: 'zenith_custom_scopes_v1',
+      cameras: 'zenith_custom_cameras_v1',
+      lists: 'zenith_observing_lists_v1'
+    };
+
+    const state = {
+      mode: 'camera',
+      activePanel: null,
+      statsOpen: window.innerWidth >= 1140,
+
+      // Optics (defaults to Evostar 72ED + 0.85x = 357mm)
+      scopePreset: 'sw72ed',
+      focalLength: 420,
+      aperture: 72,
+      apertureUnit: 'mm',
+      obstructionPct: 0,
+      barlowEnabled: true,
+      barlowFactor: 0.85,
+
+      // Sensor
+      camPreset: 'imx585',
+      sensorW: 11.2,
+      sensorH: 6.3,
+      resW: 3840,
+      resH: 2160,
+      binning: 1,
+      crop: 1.0,
+      positionAngle: 0,
+
+      // Visual & Binoculars
+      eyepiecePreset: 'ep24u',
+      eyepieceFL: 24,
+      eyepieceAFOV: 68,
+      binoPreset: 'b10x50',
+      binoAperture: 50,
+      binoMag: 10,
+      binoFovDeg: 6.5,
+
+      // Mosaic
+      mosaicCols: 1,
+      mosaicRows: 1,
+      mosaicOverlap: 10,
+      mosaicRotatePanes: false,
+      mosaicIncludeCenter: false,
+      epoch: 'J2000',
+
+      // Target & Viewport
+      targetName: 'Orion Nebula',
+      targetRA: 83.8208,
+      targetDEC: -5.3900,
+      viewRA: 83.8208,
+      viewDEC: -5.3900,
+      skyFovDeg: 3.1,
+
+      // Observer
+      obsLat: 49.2488,
+      obsLon: -122.9805,
+      obsName: 'Burnaby, BC',
+
+      // Survey
+      surveyId: 'P/DSS2/color',
+      surveyAnnotated: false,
+      surveyInverted: false,
+      surveyBrightness: 100,
+      surveyContrast: 100,
+      surveySaturation: 100,
+
+      // Comet
+      cometEnabled: false,
+      cometRA: 83.9,
+      cometDEC: -5.1,
+      cometComaArcmin: 20,
+      cometDustEnabled: true,
+      cometDustLenDeg: 3,
+      cometDustPA: 45,
+      cometDustMinW: 20,
+      cometDustMaxW: 80,
+      cometIonEnabled: true,
+      cometIonLenDeg: 3,
+      cometIonPA: 22.5,
+      cometIonMinW: 5,
+      cometIonMaxW: 20,
+
+      // Display settings
+      rotationProjection: true, // Toggle spherical sky projection (meridian convergence)
+      showReticle: false,
+      showFOV: true,
+      showCoords: false,
+      showPixelScale: true,
+      showPA: false,
+      showRayleigh: true,
+      showDawes: false,
+      gridGuide: 'none',
+      externalDimming: 0, // Default 0%
+
+      // Saved user data (browser localStorage)
+      customScopes: [],
+      customCameras: [],
+      lists: [{ id: 'list-1', name: 'Observing List #1', items: [] }],
+      activeListId: 'list-1'
+    };
+
+    function loadSaved(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function saveData(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    state.customScopes = loadSaved(STORAGE_KEYS.scopes, []);
+    state.customCameras = loadSaved(STORAGE_KEYS.cameras, []);
+    const savedLists = loadSaved(STORAGE_KEYS.lists, null);
+    if (savedLists && savedLists.length > 0) {
+      state.lists = savedLists;
+      state.activeListId = savedLists[0].id;
+    }
+
+    function getAllScopes() {
+      return [...BUILTIN_SCOPES, ...state.customScopes];
+    }
+    function getAllCameras() {
+      return [...BUILTIN_CAMERAS, ...state.customCameras];
+    }
+
+    // =========================================================================
+    // 3. ASTRONOMY & OPTICS MATH
+    // =========================================================================
+    const DEG2RAD = Math.PI / 180;
+    const RAD2DEG = 180 / Math.PI;
+
+    function normRA(deg) {
+      let r = deg % 360;
+      if (r < 0) r += 360;
+      return r;
+    }
+    function clampDEC(deg) {
+      return Math.max(-89.9, Math.min(89.9, deg));
+    }
+    function formatRA(deg, compact = false) {
+      const r = normRA(deg) / 15;
+      let h = Math.floor(r);
+      const mf = (r - h) * 60;
+      let m = Math.floor(mf);
+      let s = Math.round((mf - m) * 60);
+      if (s === 60) { s = 0; m++; }
+      if (m === 60) { m = 0; h = (h + 1) % 24; }
+      return compact
+        ? `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`
+        : `${h}hr ${String(m).padStart(2, '0')}' ${String(s).padStart(2, '0')}"`;
+    }
+    function formatDEC(deg) {
+      const sign = deg < 0 ? '-' : '';
+      const abs = Math.abs(deg);
+      let d = Math.floor(abs);
+      const mf = (abs - d) * 60;
+      let m = Math.floor(mf);
+      let s = Math.round((mf - m) * 60);
+      if (s === 60) { s = 0; m++; }
+      if (m === 60) { m = 0; d++; }
+      return `${sign}${d}° ${String(m).padStart(2, '0')}' ${String(s).padStart(2, '0')}"`;
+    }
+    function parseRAInput(str) {
+      const nums = String(str || '').trim().match(/[\d.]+/g);
+      if (!nums) return null;
+      if (nums.length === 1 && parseFloat(nums[0]) > 24) return normRA(parseFloat(nums[0]));
+      return normRA(((parseFloat(nums[0]) || 0) + (parseFloat(nums[1]) || 0) / 60 + (parseFloat(nums[2]) || 0) / 3600) * 15);
+    }
+    function parseDECInput(str) {
+      const s = String(str || '').trim();
+      const sign = s.startsWith('-') ? -1 : 1;
+      const nums = s.match(/[\d.]+/g);
+      if (!nums) return null;
+      return clampDEC(sign * ((parseFloat(nums[0]) || 0) + (parseFloat(nums[1]) || 0) / 60 + (parseFloat(nums[2]) || 0) / 3600));
+    }
+
+    function j2000ToJNow(raDeg, decDeg, date = new Date()) {
+      const year = date.getUTCFullYear() + (date.getUTCMonth() + date.getUTCDate() / 30.4375) / 12;
+      const T = (year - 2000) / 100;
+      const t = year - 2000;
+      const m = 3.07496 + 0.00186 * T;
+      const nSec = 1.33621 - 0.00057 * T;
+      const nArc = 20.0431 - 0.0085 * T;
+      const raR = raDeg * DEG2RAD;
+      const decR = decDeg * DEG2RAD;
+      const tanD = Math.tan(Math.max(-85 * DEG2RAD, Math.min(85 * DEG2RAD, decR)));
+      return {
+        ra: normRA(raDeg + ((m + nSec * Math.sin(raR) * tanD) * t * 15) / 3600),
+        dec: clampDEC(decDeg + (nArc * Math.cos(raR) * t) / 3600)
+      };
+    }
+    function getDisplayCoords(ra, dec) {
+      return state.epoch === 'JNow' ? j2000ToJNow(ra, dec) : { ra: normRA(ra), dec: clampDEC(dec) };
+    }
+    function getJD(date = new Date()) {
+      return date.getTime() / 86400000 + 2440587.5;
+    }
+    function getAltAz(raDeg, decDeg, latDeg, lonDeg, date = new Date()) {
+      const D = getJD(date) - 2451545.0;
+      const lst = normRA(280.46061837 + 360.98564736629 * D + lonDeg);
+      let ha = lst - raDeg;
+      while (ha > 180) ha -= 360;
+      while (ha < -180) ha += 360;
+      const latR = latDeg * DEG2RAD, decR = decDeg * DEG2RAD, haR = ha * DEG2RAD;
+      const alt = Math.asin(Math.max(-1, Math.min(1, Math.sin(decR) * Math.sin(latR) + Math.cos(decR) * Math.cos(latR) * Math.cos(haR)))) * RAD2DEG;
+      const cosAz = (Math.sin(decR) - Math.sin(alt * DEG2RAD) * Math.sin(latR)) / Math.max(1e-6, Math.cos(alt * DEG2RAD) * Math.cos(latR));
+      let az = Math.acos(Math.max(-1, Math.min(1, cosAz))) * RAD2DEG;
+      if (Math.sin(haR) > 0) az = 360 - az;
+      let airmass = null;
+      if (alt > 0) {
+        const h = alt + 244 / (165 + 47 * Math.pow(alt, 1.1));
+        airmass = 1 / Math.sin(h * DEG2RAD);
+      }
+      return { alt, az, airmass };
+    }
+    function getCompass(az) {
+      const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+      return dirs[Math.round(normRA(az) / 22.5) % 16];
+    }
+    function getTransitInfo(raDeg, decDeg, latDeg, lonDeg) {
+      const now = new Date();
+      const samples = [];
+      let maxAlt = -90, transitTime = now;
+      const startMs = now.getTime() - 6 * 3600000;
+      for (let i = 0; i <= 96; i++) {
+        const t = new Date(startMs + i * 15 * 60000);
+        const { alt } = getAltAz(raDeg, decDeg, latDeg, lonDeg, t);
+        samples.push({ t, alt });
+        if (alt > maxAlt) { maxAlt = alt; transitTime = t; }
+      }
+      return { samples, maxAlt, transitTime };
+    }
+    function getMoonPhase() {
+      const days = (getJD() - 2451550.1) % 29.530588853;
+      const age = days < 0 ? days + 29.530588853 : days;
+      const illum = Math.round(((1 - Math.cos((age / 29.530588853) * 2 * Math.PI)) / 2) * 100);
+      return { age: age.toFixed(1), illum };
+    }
+
+    function computeStats() {
+      const fl = Math.max(1, Number(state.focalLength) || 420);
+      const effFL = fl * (state.barlowEnabled ? Math.max(0.1, Number(state.barlowFactor) || 1) : 1);
+      const apertureMm = Math.max(1, Number(state.aperture) || 72);
+      const apertureIn = apertureMm / 25.4;
+      const focalRatio = effFL / apertureMm;
+      const obsFrac = Math.max(0, Math.min(0.6, (Number(state.obstructionPct) || 0) / 100));
+      const effAreaMm2 = Math.PI * Math.pow(apertureMm / 2, 2) * (1 - obsFrac * obsFrac);
+      const effAreaCm2 = effAreaMm2 / 100;
+      const lgpVsEye = Math.pow(apertureMm / 7, 2) * (1 - obsFrac * obsFrac);
+
+      const rayleigh = 138 / apertureMm;
+      const dawes = 116 / apertureMm;
+      const sparrow = 109 / apertureMm;
+      const airyUm = 2.44 * 0.55 * focalRatio;
+      const cfzUm = 4.88 * 0.55 * focalRatio * focalRatio;
+      const limMag = 2 + 5 * Math.log10(apertureMm);
+      const maxUsefulMag = 2 * apertureMm;
+
+      const crop = Math.max(1, Math.min(4, Number(state.crop) || 1));
+      const bin = Math.max(1, Math.min(4, Number(state.binning) || 1));
+      const effSensorW = (Number(state.sensorW) || 11.2) / crop;
+      const effSensorH = (Number(state.sensorH) || 6.3) / crop;
+      const resW = Math.max(1, Number(state.resW) || 3840);
+      const resH = Math.max(1, Number(state.resH) || 2160);
+      const finalResW = Math.max(1, Math.round(resW / crop / bin));
+      const finalResH = Math.max(1, Math.round(resH / crop / bin));
+      const effPxUm = ((((Number(state.sensorW) || 11.2) / resW) + ((Number(state.sensorH) || 6.3) / resH)) / 2) * 1000 * bin;
+
+      const fovW = 2 * Math.atan(effSensorW / (2 * effFL)) * RAD2DEG;
+      const fovH = 2 * Math.atan(effSensorH / (2 * effFL)) * RAD2DEG;
+      const fovDiag = 2 * Math.atan(Math.hypot(effSensorW, effSensorH) / (2 * effFL)) * RAD2DEG;
+      const scaleArcsecPx = 206.264806 * effPxUm / effFL;
+      const singleAreaDeg2 = fovW * fovH;
+
+      const cols = Math.max(1, Math.min(6, Number(state.mosaicCols) || 1));
+      const rows = Math.max(1, Math.min(6, Number(state.mosaicRows) || 1));
+      const ov = Math.max(0, Math.min(0.6, (Number(state.mosaicOverlap) || 0) / 100));
+      const totalFovW = fovW * (1 + (cols - 1) * (1 - ov));
+      const totalFovH = fovH * (1 + (rows - 1) * (1 - ov));
+      const totalAreaDeg2 = totalFovW * totalFovH;
+
+      const etendue = effAreaMm2 * singleAreaDeg2;
+      const relSpeedF5 = Math.pow(5 / focalRatio, 2);
+      const fluxPerPx = effAreaCm2 * scaleArcsecPx * scaleArcsecPx;
+
+      let samplingLabel = 'Optimal (1–2″ seeing)', samplingClass = 'badge-ok';
+      if (scaleArcsecPx > 2.2) { samplingLabel = 'Under-sampled (widefield)'; samplingClass = 'badge-warn'; }
+      else if (scaleArcsecPx > 1.5) { samplingLabel = 'Balanced (2–3″ seeing)'; samplingClass = 'badge-ok'; }
+      else if (scaleArcsecPx < 0.6) { samplingLabel = 'Over-sampled (<1″ seeing)'; samplingClass = 'badge-info'; }
+
+      const epFL = Math.max(1, Number(state.eyepieceFL) || 24);
+      const epAFOV = Math.max(20, Math.min(120, Number(state.eyepieceAFOV) || 68));
+      const epMag = effFL / epFL;
+      const epTFOV = epAFOV / epMag;
+      const epExitPupil = apertureMm / epMag;
+      const epTwilight = Math.sqrt(apertureMm * epMag);
+
+      const bAp = Math.max(10, Number(state.binoAperture) || 50);
+      const bMag = Math.max(1, Number(state.binoMag) || 10);
+      const bFovDeg = Math.max(0.5, Number(state.binoFovDeg) || 6.5);
+      const bExitPupil = bAp / bMag;
+      const bTwilight = Math.sqrt(bAp * bMag);
+      const bRelBright = bExitPupil * bExitPupil;
+      const bField1000m = Math.round(bFovDeg * 17.453);
+
+      const altAz = getAltAz(state.viewRA, state.viewDEC, state.obsLat, state.obsLon);
+      const extinctionMag = altAz.airmass ? 0.2 * altAz.airmass : null;
+
+      return {
+        fl, effFL, apertureMm, apertureIn, focalRatio, effAreaCm2, lgpVsEye,
+        rayleigh, dawes, sparrow, airyUm, cfzUm, limMag, maxUsefulMag,
+        effSensorW, effSensorH, finalResW, finalResH, effPxUm,
+        fovW, fovH, fovDiag, scaleArcsecPx, singleAreaDeg2,
+        cols, rows, totalFovW, totalFovH, totalAreaDeg2,
+        etendue, relSpeedF5, fluxPerPx, samplingLabel, samplingClass,
+        epMag, epTFOV, epExitPupil, epTwilight,
+        bAp, bMag, bFovDeg, bExitPupil, bTwilight, bRelBright, bField1000m,
+        altAz, extinctionMag
+      };
+    }
+
+    function computeMosaicPanes() {
+      const s = computeStats();
+      const ov = Math.max(0, Math.min(0.6, (Number(state.mosaicOverlap) || 0) / 100));
+      const stepX = s.fovW * (1 - ov);
+      const stepY = s.fovH * (1 - ov);
+      const paR = state.positionAngle * DEG2RAD;
+      const cosDec0 = Math.max(0.05, Math.cos(state.viewDEC * DEG2RAD));
+      const panes = [];
+      let idx = 1;
+      for (let r = 0; r < s.rows; r++) {
+        for (let c = 0; c < s.cols; c++) {
+          const dx = (c - (s.cols - 1) / 2) * stepX;
+          const dy = ((s.rows - 1) / 2 - r) * stepY;
+          const dNorth = dy * Math.cos(paR) - dx * Math.sin(paR);
+          const dEast = -dx * Math.cos(paR) - dy * Math.sin(paR);
+          const paneDEC = clampDEC(state.viewDEC + dNorth);
+          const paneRA = normRA(state.viewRA + dEast / cosDec0);
+          let panePA = normRA(state.positionAngle);
+          if (state.mosaicRotatePanes) {
+            const dRaR = (paneRA - state.viewRA) * DEG2RAD;
+            panePA = normRA(state.positionAngle + Math.atan2(Math.sin(dRaR) * Math.sin(paneDEC * DEG2RAD), Math.cos(dRaR)) * RAD2DEG);
+          }
+          panes.push({ index: idx++, row: r + 1, col: c + 1, dx, dy, ra: paneRA, dec: paneDEC, pa: panePA, wArcmin: s.fovW * 60, hArcmin: s.fovH * 60, overlapPct: state.mosaicOverlap });
+        }
+      }
+      return panes;
+    }
+
+    function generateMosaicCSV() {
+      const s = computeStats();
+      const panes = computeMosaicPanes();
+      const lines = ['Pane, RA, DEC, Position Angle (East), Pane width (arcmins), Pane height (arcmins), Overlap, Row, Column'];
+      if (state.mosaicIncludeCenter) {
+        const cc = getDisplayCoords(state.viewRA, state.viewDEC);
+        lines.push(`Center, ${formatRA(cc.ra)}, ${formatDEC(cc.dec)}, ${normRA(state.positionAngle).toFixed(2)}, ${(s.fovW*60).toFixed(2)}, ${(s.fovH*60).toFixed(2)}, ${state.mosaicOverlap}%, -, -`);
+      }
+      for (const p of panes) {
+        const pc = getDisplayCoords(p.ra, p.dec);
+        lines.push(`Pane ${p.index}, ${formatRA(pc.ra)}, ${formatDEC(pc.dec)}, ${p.pa.toFixed(2)}, ${p.wArcmin.toFixed(2)}, ${p.hArcmin.toFixed(2)}, ${p.overlapPct}%, ${p.row}, ${p.col}`);
+      }
+      return lines.join('\n');
+    }
+
+    // =========================================================================
+    // 4. ALADIN LITE v3 ENGINE + OPTIONAL SPHERICAL PROJECTION OVERLAY
+    // =========================================================================
+    const canvas = document.getElementById('overlay-canvas');
+    const ctx = canvas.getContext('2d');
+    const aladinDiv = document.getElementById('aladin-lite-div');
+    let canvasW = 800, canvasH = 600;
+    let aladin = null, aladinReady = false, syncGuard = false;
+    let surveyStatus = 'loading', lastLoadedSurvey = state.surveyId;
+
+    function applySurveyFilters() {
+      aladinDiv.style.filter = `brightness(${state.surveyBrightness}%) contrast(${state.surveyContrast}%) saturate(${state.surveySaturation}%)${state.surveyInverted ? ' invert(1)' : ''}`;
+    }
+
+    function initAladin() {
+      if (typeof A === 'undefined' || !A.init) {
+        window._ar = (window._ar || 0) + 1;
+        if (window._ar <= 25) { setTimeout(initAladin, 250); return; }
+        surveyStatus = 'error'; updateStatusPills(); return;
+      }
+      A.init.then(() => {
+        aladin = A.aladin('#aladin-lite-div', {
+          survey: state.surveyId,
+          fov: state.skyFovDeg,
+          target: `${state.viewRA.toFixed(4)} ${state.viewDEC.toFixed(4)}`,
+          projection: 'TAN',
+          cooFrame: 'equatorial',
+          showReticle: false, showZoomControl: false, showFullscreenControl: false,
+          showLayersControl: false, showGotoControl: false, showFrame: false,
+          showShareControl: false, showContextMenu: false, showCooGridControl: false,
+          showSimbadPointerControl: false, showProjectionControl: false, showStatusBar: false
+        });
+        aladinReady = true;
+        surveyStatus = 'live';
+        lastLoadedSurvey = state.surveyId;
+        applySurveyFilters();
+        updateStatusPills();
+        renderOverlay();
+
+        const syncFromAladin = () => {
+          if (!aladin || syncGuard) return;
+          try {
+            const rd = aladin.getRaDec();
+            if (rd && isFinite(rd[0]) && isFinite(rd[1])) { state.viewRA = normRA(rd[0]); state.viewDEC = clampDEC(rd[1]); }
+            const f = aladin.getFoV();
+            if (f && isFinite(f[0]) && f[0] > 0) state.skyFovDeg = f[0];
+            updateStatusPills();
+            renderOverlay();
+            if (state.statsOpen) renderStats();
+          } catch (e) {}
+        };
+        aladin.on('positionChanged', syncFromAladin);
+        aladin.on('zoomChanged', syncFromAladin);
+
+        let raf = false;
+        const tick = () => {
+          if (raf) return;
+          raf = true;
+          requestAnimationFrame(() => { raf = false; syncFromAladin(); });
+        };
+        aladinDiv.addEventListener('pointermove', tick, { passive: true });
+        aladinDiv.addEventListener('wheel', tick, { passive: true });
+      }).catch(() => { surveyStatus = 'error'; updateStatusPills(); });
+    }
+
+    function syncAladinView(animate = false) {
+      if (!aladinReady || !aladin) return;
+      syncGuard = true;
+      try {
+        if (animate && aladin.animateToRaDec) aladin.animateToRaDec(state.viewRA, state.viewDEC, 0.35);
+        else aladin.gotoRaDec(state.viewRA, state.viewDEC);
+        aladin.setFoV(state.skyFovDeg);
+      } catch (e) {}
+      setTimeout(() => { syncGuard = false; }, 60);
+    }
+
+    function setSurvey(id) {
+      state.surveyId = id;
+      if (!aladinReady || !aladin || id === lastLoadedSurvey) return;
+      surveyStatus = 'loading'; updateStatusPills();
+      try {
+        aladin.setImageSurvey(id);
+        lastLoadedSurvey = id;
+        setTimeout(() => { surveyStatus = 'live'; updateStatusPills(); }, 250);
+      } catch (e) { surveyStatus = 'error'; updateStatusPills(); }
+    }
+
+    function skyToCanvas(raDeg, decDeg) {
+      if (state.rotationProjection && aladinReady && aladin && aladin.world2pix) {
+        try {
+          const p = aladin.world2pix(raDeg, decDeg);
+          if (p && isFinite(p[0]) && isFinite(p[1])) return { x: p[0], y: p[1] };
+        } catch (e) {}
+      }
+      const pxPerDeg = canvasW / Math.max(0.05, state.skyFovDeg);
+      const cosD = Math.max(0.05, Math.cos(state.viewDEC * DEG2RAD));
+      let dRA = raDeg - state.viewRA;
+      while (dRA > 180) dRA -= 360;
+      while (dRA < -180) dRA += 360;
+      return { x: canvasW / 2 - dRA * cosD * pxPerDeg, y: canvasH / 2 - (decDeg - state.viewDEC) * pxPerDeg };
+    }
+
+    function gnomonicOffset(ra0Deg, dec0Deg, eastDeg, northDeg) {
+      const ra0 = ra0Deg * DEG2RAD, dec0 = dec0Deg * DEG2RAD;
+      const x = eastDeg * DEG2RAD, y = northDeg * DEG2RAD;
+      const rho = Math.hypot(x, y);
+      if (rho < 1e-10) return { ra: normRA(ra0Deg), dec: clampDEC(dec0Deg) };
+      const c = Math.atan(rho), sinC = Math.sin(c), cosC = Math.cos(c);
+      const dec = Math.asin(Math.max(-1, Math.min(1, cosC * Math.sin(dec0) + (y * sinC * Math.cos(dec0)) / rho)));
+      const ra = ra0 + Math.atan2(x * sinC, rho * Math.cos(dec0) * cosC - y * Math.sin(dec0) * sinC);
+      return { ra: normRA(ra * RAD2DEG), dec: clampDEC(dec * RAD2DEG) };
+    }
+
+    function buildReticleLabel(s) {
+      const parts = [];
+      if (state.mode === 'camera') {
+        if (state.showFOV) parts.push(`FOV ${s.totalFovW.toFixed(2)} × ${s.totalFovH.toFixed(2)}°`);
+        if (state.showPixelScale) parts.push(`${s.scaleArcsecPx.toFixed(2)}"/px`);
+        if (state.showPA) parts.push(`PA ${normRA(state.positionAngle).toFixed(1)}°`);
+        if (state.showRayleigh) parts.push(`Rayleigh ${s.rayleigh.toFixed(2)}"`);
+        if (state.showDawes) parts.push(`Dawes ${s.dawes.toFixed(2)}"`);
+        if (state.showCoords) {
+          const cc = getDisplayCoords(state.viewRA, state.viewDEC);
+          parts.push(`${formatRA(cc.ra, true)}, ${formatDEC(cc.dec)}`);
+        }
+      } else if (state.mode === 'eyepiece') {
+        if (state.showFOV) parts.push(`TFOV ${s.epTFOV.toFixed(2)}°`);
+        parts.push(`${s.epMag.toFixed(0)}× · Exit pupil ${s.epExitPupil.toFixed(1)}mm`);
+        if (state.showRayleigh) parts.push(`Rayleigh ${s.rayleigh.toFixed(2)}"`);
+      } else {
+        if (state.showFOV) parts.push(`FOV ${s.bFovDeg.toFixed(1)}°`);
+        parts.push(`${s.bMag}×${s.bAp} · Exit pupil ${s.bExitPupil.toFixed(1)}mm`);
+      }
+      return parts.join(' · ');
+    }
+
+    function drawComet(pxPerDeg) {
+      if (!state.cometEnabled) return;
+      const pt = skyToCanvas(state.cometRA, state.cometDEC);
+      const r = Math.max(4, (state.cometComaArcmin / 120) * pxPerDeg);
+      if (state.cometDustEnabled) {
+        const len = state.cometDustLenDeg * pxPerDeg, w1 = (state.cometDustMinW / 60) * pxPerDeg, w2 = (state.cometDustMaxW / 60) * pxPerDeg;
+        ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(-state.cometDustPA * DEG2RAD);
+        const g = ctx.createLinearGradient(0, 0, 0, -len);
+        g.addColorStop(0, 'rgba(253,230,138,0.55)'); g.addColorStop(1, 'rgba(253,230,138,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-w1/2, 0); ctx.lineTo(-w2/2, -len); ctx.lineTo(w2/2, -len); ctx.lineTo(w1/2, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      if (state.cometIonEnabled) {
+        const len = state.cometIonLenDeg * pxPerDeg, w1 = (state.cometIonMinW / 60) * pxPerDeg, w2 = (state.cometIonMaxW / 60) * pxPerDeg;
+        ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(-state.cometIonPA * DEG2RAD);
+        const g = ctx.createLinearGradient(0, 0, 0, -len);
+        g.addColorStop(0, 'rgba(56,189,248,0.65)'); g.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-w1/2, 0); ctx.lineTo(-w2/2, -len); ctx.lineTo(w2/2, -len); ctx.lineTo(w1/2, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      const cg = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, r * 1.6);
+      cg.addColorStop(0, 'rgba(255,255,255,0.95)'); cg.addColorStop(0.3, 'rgba(34,211,238,0.7)'); cg.addColorStop(1, 'rgba(34,211,238,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(pt.x, pt.y, r * 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawAnnotations() {
+      if (!state.surveyAnnotated) return;
+      ctx.save(); ctx.font = '11px Inter, sans-serif';
+      for (const obj of DSO_CATALOG) {
+        const pt = skyToCanvas(obj.ra, obj.dec);
+        if (pt.x < -30 || pt.x > canvasW + 30 || pt.y < -30 || pt.y > canvasH + 30) continue;
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 3;
+        ctx.fillStyle = '#fcd34d'; ctx.fillText(`${obj.id} · ${obj.name}`, pt.x + 13, pt.y + 4);
+      }
+      ctx.restore();
+    }
+
+    function renderOverlay() {
+      const pxPerDeg = canvasW / Math.max(0.05, state.skyFovDeg);
+      const s = computeStats();
+      ctx.clearRect(0, 0, canvasW, canvasH);
+
+      drawAnnotations();
+      drawComet(pxPerDeg);
+
+      const cx = canvasW / 2, cy = canvasH / 2;
+      const reticleColor = '#22d3ee';
+
+      if (state.mode === 'camera') {
+        if (state.rotationProjection) {
+          // Exact spherical tangent-plane projection (tracks meridian convergence)
+          const panes = computeMosaicPanes();
+          const projectCorners = (ra, dec, w, h, pa) => {
+            const hw = w/2, hh = h/2, paR = pa * DEG2RAD;
+            return [[-hw, hh],[hw, hh],[hw, -hh],[-hw, -hh]].map(([u,v]) => {
+              const rd = gnomonicOffset(ra, dec, -u*Math.cos(paR)-v*Math.sin(paR), v*Math.cos(paR)-u*Math.sin(paR));
+              return skyToCanvas(rd.ra, rd.dec);
+            });
+          };
+          const sampleEdge = (ra, dec, w, h, pa, steps = 4) => {
+            const hw = w/2, hh = h/2, paR = pa * DEG2RAD;
+            const tp = (u, v) => {
+              const rd = gnomonicOffset(ra, dec, -u*Math.cos(paR)-v*Math.sin(paR), v*Math.cos(paR)-u*Math.sin(paR));
+              return skyToCanvas(rd.ra, rd.dec);
+            };
+            const pts = [];
+            for (let i=0;i<steps;i++) pts.push(tp(-hw + w*i/steps, hh));
+            for (let i=0;i<steps;i++) pts.push(tp(hw, hh - h*i/steps));
+            for (let i=0;i<steps;i++) pts.push(tp(hw - w*i/steps, -hh));
+            for (let i=0;i<steps;i++) pts.push(tp(-hw, -hh + h*i/steps));
+            return pts;
+          };
+
+          const outer = sampleEdge(state.viewRA, state.viewDEC, s.totalFovW, s.totalFovH, state.positionAngle, 6);
+          if (state.externalDimming > 0.01 && outer.every(p => isFinite(p.x) && isFinite(p.y))) {
+            ctx.save(); ctx.fillStyle = `rgba(0,0,0,${state.externalDimming})`;
+            ctx.beginPath(); ctx.rect(0, 0, canvasW, canvasH);
+            ctx.moveTo(outer[0].x, outer[0].y); outer.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.closePath(); ctx.fill('evenodd'); ctx.restore();
+          }
+
+          for (const p of panes) {
+            const corners = projectCorners(p.ra, p.dec, s.fovW, s.fovH, p.pa);
+            const edges = sampleEdge(p.ra, p.dec, s.fovW, s.fovH, p.pa, 4);
+            ctx.save();
+            ctx.strokeStyle = reticleColor; ctx.lineWidth = panes.length === 1 ? 1.5 : 1.15;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(edges[0].x, edges[0].y); edges.slice(1).forEach(pt => ctx.lineTo(pt.x, pt.y)); ctx.closePath(); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.lineWidth = 2.8;
+            const br = (ci, pi, ni) => {
+              const c = corners[ci], pv = corners[pi], nx = corners[ni];
+              const lp = Math.hypot(pv.x-c.x, pv.y-c.y), ln = Math.hypot(nx.x-c.x, nx.y-c.y);
+              const b = Math.min(18, lp*0.15, ln*0.15); if (b < 2) return;
+              ctx.beginPath(); ctx.moveTo(c.x + (pv.x-c.x)/lp*b, c.y + (pv.y-c.y)/lp*b); ctx.lineTo(c.x, c.y); ctx.lineTo(c.x + (nx.x-c.x)/ln*b, c.y + (nx.y-c.y)/ln*b); ctx.stroke();
+            };
+            br(0,3,1); br(1,0,2); br(2,1,3); br(3,2,0);
+            if (panes.length > 1) {
+              const pc = skyToCanvas(p.ra, p.dec);
+              ctx.fillStyle = reticleColor; ctx.font = 'bold 12px Inter, sans-serif';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+              ctx.fillText(`Pane ${p.index}`, pc.x, pc.y);
+            }
+            ctx.restore();
+          }
+
+          const lbl = buildReticleLabel(s);
+          if (lbl) {
+            const oc = projectCorners(state.viewRA, state.viewDEC, s.totalFovW, s.totalFovH, state.positionAngle);
+            const bl = oc[3], br = oc[2];
+            let ang = Math.atan2(br.y - bl.y, br.x - bl.x);
+            const nx = -Math.sin(ang), ny = Math.cos(ang);
+            if (ang > Math.PI/2 || ang < -Math.PI/2) ang += Math.PI;
+            ctx.save(); ctx.translate((bl.x+br.x)/2 + nx*16, (bl.y+br.y)/2 + ny*16); ctx.rotate(ang);
+            ctx.font = '600 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 5; ctx.fillStyle = '#67e8f9'; ctx.fillText(lbl, 0, 0); ctx.restore();
+          }
+        } else {
+          // Flat straight-edged frame mode (Rotation Projection OFF)
+          const paneW = s.fovW * pxPerDeg, paneH = s.fovH * pxPerDeg;
+          const totalW = s.totalFovW * pxPerDeg, totalH = s.totalFovH * pxPerDeg;
+          const paRad = -state.positionAngle * DEG2RAD;
+          const ov = Math.max(0, Math.min(0.6, (Number(state.mosaicOverlap) || 0) / 100));
+
+          if (state.externalDimming > 0.01) {
+            ctx.save(); ctx.fillStyle = `rgba(0,0,0,${state.externalDimming})`;
+            ctx.beginPath(); ctx.rect(0, 0, canvasW, canvasH);
+            ctx.translate(cx, cy); ctx.rotate(paRad); ctx.rect(-totalW/2, -totalH/2, totalW, totalH);
+            ctx.restore(); ctx.fill('evenodd');
+          }
+
+          ctx.save(); ctx.translate(cx, cy); ctx.rotate(paRad);
+          const stepX = paneW * (1 - ov), stepY = paneH * (1 - ov);
+          let idx = 1;
+          for (let r=0; r<s.rows; r++) {
+            for (let c=0; c<s.cols; c++) {
+              const ox = (c - (s.cols-1)/2) * stepX, oy = (r - (s.rows-1)/2) * stepY;
+              ctx.strokeStyle = reticleColor; ctx.lineWidth = (s.cols*s.rows === 1) ? 1.5 : 1.15;
+              ctx.setLineDash([5, 4]); ctx.strokeRect(ox-paneW/2, oy-paneH/2, paneW, paneH); ctx.setLineDash([]);
+              const b = Math.min(18, paneW*0.15, paneH*0.15);
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.moveTo(ox-paneW/2, oy-paneH/2+b); ctx.lineTo(ox-paneW/2, oy-paneH/2); ctx.lineTo(ox-paneW/2+b, oy-paneH/2);
+              ctx.moveTo(ox+paneW/2-b, oy-paneH/2); ctx.lineTo(ox+paneW/2, oy-paneH/2); ctx.lineTo(ox+paneW/2, oy-paneH/2+b);
+              ctx.moveTo(ox+paneW/2, oy+paneH/2-b); ctx.lineTo(ox+paneW/2, oy+paneH/2); ctx.lineTo(ox+paneW/2-b, oy+paneH/2);
+              ctx.moveTo(ox-paneW/2+b, oy+paneH/2); ctx.lineTo(ox-paneW/2, oy+paneH/2); ctx.lineTo(ox-paneW/2, oy+paneH/2-b);
+              ctx.stroke();
+              if (s.cols*s.rows > 1) { ctx.fillStyle = reticleColor; ctx.font = 'bold 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`Pane ${idx}`, ox, oy); }
+              idx++;
+            }
+          }
+          const lbl = buildReticleLabel(s);
+          if (lbl) {
+            const norm = ((state.positionAngle % 360) + 360) % 360;
+            ctx.save();
+            if (norm > 90 && norm < 270) { ctx.rotate(Math.PI); ctx.translate(0, -totalH/2 - 16); }
+            else { ctx.translate(0, totalH/2 + 16); }
+            ctx.font = '600 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 5; ctx.fillStyle = '#67e8f9'; ctx.fillText(lbl, 0, 0); ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // Grid guide overlay (centered)
+        if (state.gridGuide !== 'none') {
+          const totalW = s.totalFovW * pxPerDeg, totalH = s.totalFovH * pxPerDeg;
+          ctx.save(); ctx.translate(cx, cy); ctx.rotate(-state.positionAngle * DEG2RAD);
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+          if (state.gridGuide === 'thirds') {
+            for (const f of [-1/6, 1/6]) {
+              ctx.beginPath(); ctx.moveTo(totalW*f, -totalH/2); ctx.lineTo(totalW*f, totalH/2); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(-totalW/2, totalH*f); ctx.lineTo(totalW/2, totalH*f); ctx.stroke();
+            }
+          } else if (state.gridGuide === 'golden') {
+            for (const f of [-0.118, 0.118]) {
+              ctx.beginPath(); ctx.moveTo(totalW*f, -totalH/2); ctx.lineTo(totalW*f, totalH/2); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(-totalW/2, totalH*f); ctx.lineTo(totalW/2, totalH*f); ctx.stroke();
+            }
+          } else if (state.gridGuide === 'crosshair') {
+            ctx.beginPath(); ctx.moveTo(0, -totalH/2); ctx.lineTo(0, totalH/2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-totalW/2, 0); ctx.lineTo(totalW/2, 0); ctx.stroke();
+          } else if (state.gridGuide === 'diagonal') {
+            ctx.beginPath(); ctx.moveTo(-totalW/2, -totalH/2); ctx.lineTo(totalW/2, totalH/2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(totalW/2, -totalH/2); ctx.lineTo(-totalW/2, totalH/2); ctx.stroke();
+          }
+          ctx.restore();
+        }
+      } else {
+        const fov = state.mode === 'eyepiece' ? s.epTFOV : s.bFovDeg;
+        const rad = Math.max(14, (fov * pxPerDeg) / 2);
+        if (state.externalDimming > 0.01) {
+          ctx.save(); ctx.fillStyle = `rgba(0,0,0,${state.externalDimming})`;
+          ctx.beginPath(); ctx.rect(0, 0, canvasW, canvasH); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill('evenodd'); ctx.restore();
+        }
+        ctx.save(); ctx.strokeStyle = reticleColor; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+        const lbl = buildReticleLabel(s);
+        if (lbl) {
+          ctx.font = '600 12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
+          ctx.fillStyle = '#67e8f9'; ctx.fillText(lbl, cx, cy + rad + 18);
+        }
+        ctx.restore();
+      }
+
+      if (state.showReticle) {
+        ctx.save(); ctx.strokeStyle = reticleColor; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(cx-12, cy); ctx.lineTo(cx+12, cy); ctx.moveTo(cx, cy-12); ctx.lineTo(cx, cy+12); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+
+      drawCompass(34, canvasH - 58);
+      updateCoordsText();
+    }
+
+    function drawCompass(x, y) {
+      const c = skyToCanvas(state.viewRA, state.viewDEC);
+      const step = Math.max(0.05, Math.min(1, state.skyFovDeg * 0.08));
+      const nPt = skyToCanvas(state.viewRA, clampDEC(state.viewDEC + step));
+      const ePt = skyToCanvas(normRA(state.viewRA + step / Math.max(0.1, Math.cos(state.viewDEC * DEG2RAD))), state.viewDEC);
+      const nAng = Math.atan2(nPt.y - c.y, nPt.x - c.x);
+      const eAng = Math.atan2(ePt.y - c.y, ePt.x - c.x);
+      const len = 16;
+      ctx.save(); ctx.translate(x, y); ctx.strokeStyle = 'rgba(226,232,240,0.6)'; ctx.fillStyle = '#e2e8f0';
+      ctx.lineWidth = 1.3; ctx.font = 'bold 10px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(nAng)*len, Math.sin(nAng)*len); ctx.stroke();
+      ctx.fillText('N', Math.cos(nAng)*(len+8), Math.sin(nAng)*(len+8));
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(eAng)*len, Math.sin(eAng)*len); ctx.stroke();
+      ctx.fillText('E', Math.cos(eAng)*(len+8), Math.sin(eAng)*(len+8));
+      ctx.restore();
+    }
+
+    function updateCoordsText() {
+      const d = getDisplayCoords(state.viewRA, state.viewDEC);
+      const txt = `RA ${formatRA(d.ra)}, DEC ${formatDEC(d.dec)} (${state.epoch})`;
+      const topEl = document.getElementById('top-coords-pill');
+      const mobEl = document.getElementById('mobile-coords-pill');
+      if (topEl) topEl.textContent = txt;
+      if (mobEl) mobEl.textContent = txt;
+    }
+
+    function updateStatusPills() {
+      const dot = document.getElementById('survey-dot');
+      const nm = document.getElementById('survey-name-pill');
+      const fv = document.getElementById('sky-fov-pill');
+      const sv = SURVEYS.find(x => x.id === state.surveyId) || SURVEYS[0];
+      if (nm) nm.textContent = sv.name;
+      if (fv) fv.textContent = `${state.skyFovDeg.toFixed(2)}°`;
+      if (dot) {
+        dot.className = surveyStatus === 'live'
+          ? 'w-2 h-2 rounded-full bg-cyan-400'
+          : surveyStatus === 'loading'
+            ? 'w-2 h-2 rounded-full bg-amber-400 animate-pulse'
+            : 'w-2 h-2 rounded-full bg-rose-400';
+      }
+    }
+
+    function resizeCanvas() {
+      canvasW = window.innerWidth;
+      canvasH = window.innerHeight;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = canvasW * dpr;
+      canvas.height = canvasH * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderOverlay();
+    }
+
+    function fitFraming() {
+      const s = computeStats();
+      state.skyFovDeg = state.mode === 'camera'
+        ? Math.max(0.35, Math.min(40, Math.max(s.totalFovW * 1.85, s.totalFovH * 2.2)))
+        : state.mode === 'eyepiece'
+          ? Math.max(0.35, Math.min(40, s.epTFOV * 1.8))
+          : Math.max(1, Math.min(45, s.bFovDeg * 1.7));
+      syncAladinView(false);
+      updateStatusPills();
+      renderOverlay();
+    }
+
+    // =========================================================================
+    // 5. UI HELPERS & STATS DRAWER
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function copyText(text, label = 'Copied') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else fallbackCopy(text, label);
+    }
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(label); } catch (e) { showToast('Copy failed'); }
+      document.body.removeChild(ta);
+    }
+
+    function updateDockChips() {
+      const s = computeStats();
+      document.getElementById('chip-optics').textContent = `${Math.round(s.effFL)}mm`;
+      document.getElementById('chip-sensor').textContent = state.mode === 'camera'
+        ? `${Math.round(s.effSensorW)}×${Math.round(s.effSensorH)} mm`
+        : state.mode === 'eyepiece' ? `${state.eyepieceFL}mm` : `${state.binoMag}×${state.binoAperture}`;
+      document.getElementById('chip-mosaic').textContent = `${state.mosaicCols} × ${state.mosaicRows}`;
+      document.getElementById('chip-target').textContent = state.targetName.length > 10 ? state.targetName.slice(0,9)+'…' : state.targetName;
+
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        const active = btn.dataset.panel === state.activePanel;
+        btn.classList.toggle('bg-cyan-400/15', active);
+        btn.classList.toggle('text-cyan-300', active);
+      });
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const active = btn.id === `mode-${state.mode}`;
+        btn.classList.toggle('bg-cyan-400', active);
+        btn.classList.toggle('text-slate-950', active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+    }
+
+    function refreshAll() {
+      updateDockChips();
+      updateStatusPills();
+      renderOverlay();
+      if (state.statsOpen) renderStats();
+    }
+
+    function renderStats() {
+      const s = computeStats();
+      const d = getDisplayCoords(state.viewRA, state.viewDEC);
+      const moon = getMoonPhase();
+      document.getElementById('stats-body').innerHTML = `
+        <div class="stat-tile space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Sampling</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.samplingClass}">${s.samplingLabel}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center tabular-nums">
+            <div class="rounded-lg bg-black/25 p-1.5"><div class="text-[10px] text-slate-400">Scale</div><div class="font-bold text-cyan-300 text-sm">${s.scaleArcsecPx.toFixed(2)}″/px</div></div>
+            <div class="rounded-lg bg-black/25 p-1.5"><div class="text-[10px] text-slate-400">f-Ratio</div><div class="font-bold text-white text-sm">f/${s.focalRatio.toFixed(2)}</div></div>
+            <div class="rounded-lg bg-black/25 p-1.5"><div class="text-[10px] text-slate-400">Eff. FL</div><div class="font-bold text-white text-sm">${Math.round(s.effFL)} mm</div></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Optics &amp; Light Gathering</div>
+          <div class="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Aperture</span><span>${s.apertureMm.toFixed(0)} mm (${s.apertureIn.toFixed(1)}″)</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Area</span><span>${s.effAreaCm2.toFixed(1)} cm²</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">vs 7mm Eye</span><span>${Math.round(s.lgpVsEye)}×</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Limiting Mag</span><span>${s.limMag.toFixed(1)} m</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">${state.mode === 'camera' ? 'Field of View & Mosaic' : state.mode === 'eyepiece' ? 'Eyepiece Stats' : 'Binocular Stats'}</div>
+          ${state.mode === 'camera' ? `
+          <div class="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Single Pane</span><span>${s.fovW.toFixed(2)}° × ${s.fovH.toFixed(2)}°</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Arcmin</span><span>${(s.fovW*60).toFixed(0)}′ × ${(s.fovH*60).toFixed(0)}′</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Total Mosaic</span><span class="text-cyan-300 font-semibold">${s.totalFovW.toFixed(2)}° × ${s.totalFovH.toFixed(2)}°</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Total Area</span><span class="text-cyan-300 font-semibold">${s.totalAreaDeg2.toFixed(2)} deg²</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Diagonal</span><span>${s.fovDiag.toFixed(2)}°</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Pixel Pitch</span><span>${s.effPxUm.toFixed(2)} µm</span></div>
+            <div class="stat-tile flex justify-between col-span-2"><span class="text-slate-400">Final Resolution</span><span>${s.finalResW} × ${s.finalResH} px</span></div>
+          </div>` : state.mode === 'eyepiece' ? `
+          <div class="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Power</span><span class="text-cyan-300">${s.epMag.toFixed(1)}×</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">True FOV</span><span>${s.epTFOV.toFixed(2)}°</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Exit Pupil</span><span>${s.epExitPupil.toFixed(2)} mm</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Twilight</span><span>${s.epTwilight.toFixed(1)}</span></div>
+          </div>` : `
+          <div class="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Spec</span><span class="text-cyan-300">${s.bMag}×${s.bAp}</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">FOV</span><span>${s.bFovDeg.toFixed(1)}° (${s.bField1000m}m)</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Exit Pupil</span><span>${s.bExitPupil.toFixed(2)} mm</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Rel. Bright</span><span>${s.bRelBright.toFixed(1)}</span></div>
+          </div>`}
+        </div>
+
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Diffraction &amp; Focus (550 nm)</div>
+          <div class="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Rayleigh</span><span>${s.rayleigh.toFixed(2)}″</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Dawes</span><span>${s.dawes.toFixed(2)}″</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Sparrow</span><span>${s.sparrow.toFixed(2)}″</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Airy Disk</span><span>${s.airyUm.toFixed(2)} µm</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">CFZ</span><span>${s.cfzUm.toFixed(0)} µm</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Nyquist</span><span>${(s.rayleigh/2.5).toFixed(2)}″/px</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Photometry &amp; Sky (${state.obsName})</div>
+          <div class="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Speed vs f/5</span><span>${s.relSpeedF5.toFixed(2)}×</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Etendue</span><span>${Math.round(s.etendue).toLocaleString()}</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Altitude</span><span class="${s.altAz.alt > 20 ? 'text-cyan-300' : 'text-amber-400'}">${s.altAz.alt.toFixed(1)}°</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Azimuth</span><span>${s.altAz.az.toFixed(0)}° ${getCompass(s.altAz.az)}</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Airmass</span><span>${s.altAz.airmass ? s.altAz.airmass.toFixed(2)+' X' : 'Below'}</span></div>
+            <div class="stat-tile flex justify-between"><span class="text-slate-400">Extinction</span><span>${s.extinctionMag ? '+'+s.extinctionMag.toFixed(2)+'m' : '—'}</span></div>
+            <div class="stat-tile col-span-2 flex justify-between"><span class="text-slate-400">Moon</span><span>${moon.illum}% lit · age ${moon.age}d · ${formatRA(d.ra, true)}</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. FLOATING TOOL PANELS (Custom Scope Saving + Whole-Degree Rotation Snap)
+    // =========================================================================
+    function openPanel(id) {
+      if (state.activePanel === id) { closePanel(); return; }
+      state.activePanel = id;
+      if (window.innerWidth < 640) { state.statsOpen = false; document.getElementById('stats-drawer').classList.add('hidden'); }
+      document.getElementById('tool-drawer').classList.remove('hidden');
+      renderPanel();
+      updateDockChips();
+    }
+    function closePanel() {
+      state.activePanel = null;
+      document.getElementById('tool-drawer').classList.add('hidden');
+      document.querySelectorAll('.tool-btn, #btn-fullscreen').forEach(btn => btn.blur());
+      updateDockChips();
+    }
+
+    function renderPanel() {
+      const title = document.getElementById('drawer-title');
+      const resetBtn = document.getElementById('drawer-reset-btn');
+      const body = document.getElementById('drawer-body');
+      resetBtn.classList.add('hidden');
+
+      switch (state.activePanel) {
+        case 'optics': {
+          title.textContent = 'OPTICS & CUSTOM SCOPES';
+          const scopes = getAllScopes();
+          const isCustomSelected = state.customScopes.some(s => s.id === state.scopePreset);
+          const apDisplay = state.apertureUnit === 'in' ? (state.aperture / 25.4).toFixed(2) : state.aperture;
+          body.innerHTML = `
+            <div class="space-y-1.5">
+              <label class="text-[11px] font-semibold uppercase tracking-wider text-cyan-300">Telescope / Lens Preset</label>
+              <div class="flex gap-1.5">
+                <select id="inp-scope-preset" class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-cyan-400">
+                  <optgroup label="Standard Optics">
+                    ${BUILTIN_SCOPES.map(p => `<option value="${p.id}" ${p.id === state.scopePreset ? 'selected' : ''}>${p.name}</option>`).join('')}
+                  </optgroup>
+                  ${state.customScopes.length ? `<optgroup label="My Saved Scopes">
+                    ${state.customScopes.map(p => `<option value="${p.id}" ${p.id === state.scopePreset ? 'selected' : ''}>★ ${p.name}</option>`).join('')}
+                  </optgroup>` : ''}
+                </select>
+                ${isCustomSelected ? `<button id="btn-del-scope" class="px-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/30" title="Delete saved scope"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs text-slate-300">Focal length</label>
+                <div class="flex items-center bg-[var(--bg-input)] border border-slate-400/20 rounded-xl overflow-hidden w-28">
+                  <input id="inp-fl" type="number" step="1" value="${state.focalLength}" class="w-full bg-transparent px-2.5 py-1.5 text-right text-xs text-white tabular-nums outline-none" />
+                  <span class="px-2 text-[11px] text-slate-400">mm</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs text-slate-300">Aperture</label>
+                <div class="flex items-center gap-1.5">
+                  <input id="inp-ap" type="number" step="0.1" value="${apDisplay}" class="w-20 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-right text-xs text-white tabular-nums outline-none" />
+                  <select id="inp-ap-unit" class="bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-[11px] text-slate-200 outline-none">
+                    <option value="mm" ${state.apertureUnit==='mm'?'selected':''}>mm</option>
+                    <option value="in" ${state.apertureUnit==='in'?'selected':''}>in</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs text-slate-300">Barlow / Reducer</label>
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center bg-[var(--bg-input)] border border-slate-400/20 rounded-xl overflow-hidden w-20">
+                    <input id="inp-barlow" type="number" step="0.01" value="${state.barlowFactor}" class="w-full bg-transparent px-2 py-1.5 text-right text-xs text-white tabular-nums outline-none" />
+                    <span class="px-1.5 text-[11px] text-slate-400">×</span>
+                  </div>
+                  <div id="tgl-barlow" class="z-toggle ${state.barlowEnabled?'active':''}"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs text-slate-300">Central obstruction</label>
+                <div class="flex items-center bg-[var(--bg-input)] border border-slate-400/20 rounded-xl overflow-hidden w-24">
+                  <input id="inp-obs" type="number" step="1" min="0" max="60" value="${state.obstructionPct}" class="w-full bg-transparent px-2 py-1.5 text-right text-xs text-white tabular-nums outline-none" />
+                  <span class="px-2 text-[11px] text-slate-400">%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Save Custom Scope Card -->
+            <div class="p-3 rounded-xl bg-cyan-400/[0.06] border border-cyan-400/25 space-y-2">
+              <div class="text-[11px] font-semibold text-cyan-300 flex items-center gap-1.5">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Save current setup to My Scopes
+              </div>
+              <div class="flex gap-1.5">
+                <input id="inp-new-scope-name" type="text" placeholder="e.g. My 80mm APO + 0.8x" class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400" />
+                <button id="btn-save-scope" class="px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs transition">Save</button>
+              </div>
+              <p class="text-[10px] text-slate-400 leading-snug">Saved privately in this browser (<code class="text-slate-300">localStorage</code>) — works automatically on GitHub Pages with no login.</p>
+            </div>
+          `;
+          bindOptics(scopes);
+          break;
+        }
+
+        case 'sensor': {
+          if (state.mode === 'eyepiece') {
+            title.textContent = 'EYEPIECE OPTICS';
+            body.innerHTML = `
+              <select id="inp-ep-preset" class="w-full bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                ${EYEPIECE_PRESETS.map(p => `<option value="${p.id}" ${p.id===state.eyepiecePreset?'selected':''}>${p.name}</option>`).join('')}
+              </select>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-300">Focal length (mm)</span><input id="inp-ep-fl" type="number" value="${state.eyepieceFL}" class="w-24 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-right text-xs text-white tabular-nums" /></div>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-300">Apparent FOV (°)</span><input id="inp-ep-afov" type="number" value="${state.eyepieceAFOV}" class="w-24 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-right text-xs text-white tabular-nums" /></div>
+            `;
+            document.getElementById('inp-ep-preset').onchange = (e) => { const p = EYEPIECE_PRESETS.find(x => x.id === e.target.value); state.eyepiecePreset = p.id; state.eyepieceFL = p.fl; state.eyepieceAFOV = p.afov; renderPanel(); fitFraming(); refreshAll(); };
+            document.getElementById('inp-ep-fl').oninput = (e) => { state.eyepieceFL = Math.max(2, Number(e.target.value)||24); refreshAll(); };
+            document.getElementById('inp-ep-afov').oninput = (e) => { state.eyepieceAFOV = Math.max(20, Math.min(120, Number(e.target.value)||68)); refreshAll(); };
+            break;
+          }
+          if (state.mode === 'binoculars') {
+            title.textContent = 'BINOCULARS';
+            body.innerHTML = `
+              <select id="inp-bino-preset" class="w-full bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                ${BINO_PRESETS.map(p => `<option value="${p.id}" ${p.id===state.binoPreset?'selected':''}>${p.name}</option>`).join('')}
+              </select>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-300">Aperture (mm)</span><input id="inp-b-ap" type="number" value="${state.binoAperture}" class="w-24 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-right text-xs text-white tabular-nums" /></div>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-300">Magnification (×)</span><input id="inp-b-mag" type="number" value="${state.binoMag}" class="w-24 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-right text-xs text-white tabular-nums" /></div>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-300">True FOV (°)</span><input id="inp-b-fov" type="number" step="0.1" value="${state.binoFovDeg}" class="w-24 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-1.5 text-right text-xs text-white tabular-nums" /></div>
+            `;
+            document.getElementById('inp-bino-preset').onchange = (e) => { const p = BINO_PRESETS.find(x => x.id === e.target.value); state.binoPreset = p.id; state.binoAperture = p.aperture; state.binoMag = p.mag; state.binoFovDeg = p.fovDeg; renderPanel(); fitFraming(); refreshAll(); };
+            document.getElementById('inp-b-ap').oninput = (e) => { state.binoAperture = Math.max(10, Number(e.target.value)||50); refreshAll(); };
+            document.getElementById('inp-b-mag').oninput = (e) => { state.binoMag = Math.max(1, Number(e.target.value)||10); refreshAll(); };
+            document.getElementById('inp-b-fov').oninput = (e) => { state.binoFovDeg = Math.max(0.5, Number(e.target.value)||6.5); refreshAll(); };
+            break;
+          }
+          title.textContent = 'SENSOR & ROTATION';
+          const s = computeStats();
+          const isCustomCam = state.customCameras.some(c => c.id === state.camPreset);
+          const eqNeg = normRA(state.positionAngle) > 0 ? (normRA(state.positionAngle) - 360).toFixed(1) : '0.0';
+          body.innerHTML = `
+            <div class="flex gap-1.5">
+              <select id="inp-cam-preset" class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-cyan-400">
+                <optgroup label="Standard Sensors">
+                  ${BUILTIN_CAMERAS.map(p => `<option value="${p.id}" ${p.id===state.camPreset?'selected':''}>${p.name}</option>`).join('')}
+                </optgroup>
+                ${state.customCameras.length ? `<optgroup label="My Saved Cameras">
+                  ${state.customCameras.map(p => `<option value="${p.id}" ${p.id===state.camPreset?'selected':''}>★ ${p.name}</option>`).join('')}
+                </optgroup>` : ''}
+              </select>
+              ${isCustomCam ? `<button id="btn-del-cam" class="px-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+            </div>
+            <div class="flex items-center justify-between text-xs"><span class="text-slate-300">Sensor (mm)</span><div class="flex items-center gap-1"><input id="inp-sw" type="number" step="0.1" value="${state.sensorW}" class="w-16 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-right tabular-nums" /><span class="text-slate-500">×</span><input id="inp-sh" type="number" step="0.1" value="${state.sensorH}" class="w-16 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-right tabular-nums" /></div></div>
+            <div class="flex items-center justify-between text-xs"><span class="text-slate-300">Resolution (px)</span><div class="flex items-center gap-1"><input id="inp-rw" type="number" value="${state.resW}" class="w-16 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-right tabular-nums" /><span class="text-slate-500">×</span><input id="inp-rh" type="number" value="${state.resH}" class="w-16 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-right tabular-nums" /></div></div>
+            <div class="flex items-center justify-between text-xs"><span class="text-slate-300">Binning</span><div class="flex gap-1">${[1,2,3,4].map(b => `<button data-bin="${b}" class="bin-btn px-2 py-1 rounded-lg border text-[11px] ${state.binning===b?'bg-cyan-400 text-slate-950 border-cyan-400 font-semibold':'bg-[var(--bg-input)] border-slate-400/20 text-slate-300'}">${b}×${b}</button>`).join('')}</div></div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="text-slate-300">Crop <b id="lbl-crop" class="tabular-nums">${state.crop.toFixed(1)}×</b></span><span id="lbl-fres" class="text-slate-400 tabular-nums">${s.finalResW} × ${s.finalResH}</span></div>
+              <input id="inp-crop" type="range" min="1" max="4" step="0.1" value="${state.crop}" />
+            </div>
+
+            <!-- Rotation controls with WHOLE-DEGREE SNAP on step buttons! -->
+            <div class="space-y-2 pt-2 border-t border-slate-400/15">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-200 font-semibold">Position Angle (East)</span>
+                <span id="lbl-pa-eq" class="text-slate-400 italic tabular-nums">eq. ${eqNeg}°</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button data-pa="-5" class="pa-step flex-1 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-xs font-semibold">-5°</button>
+                <button data-pa="-1" class="pa-step flex-1 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-xs font-semibold">-1°</button>
+                <input id="inp-pa" type="number" step="0.1" value="${normRA(state.positionAngle).toFixed(1)}" class="w-16 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1 py-1.5 text-center text-xs text-white tabular-nums outline-none" />
+                <button data-pa="1" class="pa-step flex-1 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-xs font-semibold">+1°</button>
+                <button data-pa="5" class="pa-step flex-1 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-xs font-semibold">+5°</button>
+                <button data-pa="90" class="pa-step flex-1 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-xs font-semibold">+90°</button>
+              </div>
+              <input id="inp-pa-slider" type="range" min="0" max="360" step="0.1" value="${normRA(state.positionAngle)}" />
+              <p class="text-[10px] text-slate-400">Step buttons snap to nearest whole degree first (e.g. 143.6° + 1° → 145°).</p>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white/[0.03] border border-slate-400/15 flex gap-1.5">
+              <input id="inp-new-cam-name" type="text" placeholder="Save custom camera name..." class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-xs text-white outline-none" />
+              <button id="btn-save-cam" class="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-semibold text-xs">Save</button>
+            </div>
+          `;
+          bindSensor();
+          break;
+        }
+
+        case 'mosaic': {
+          title.textContent = 'MOSAIC PLANNER';
+          resetBtn.classList.remove('hidden');
+          const panes = computeMosaicPanes();
+          body.innerHTML = `
+            <div class="flex items-center justify-between text-xs"><span class="text-slate-300">Grid size</span><div class="flex items-center gap-1.5"><select id="inp-mcols" class="bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-white">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===state.mosaicCols?'selected':''}>${n}</option>`).join('')}</select><span class="text-slate-500">×</span><select id="inp-mrows" class="bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-white">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===state.mosaicRows?'selected':''}>${n}</option>`).join('')}</select></div></div>
+            <div class="space-y-1"><div class="flex justify-between items-center text-xs"><span class="text-slate-300">Overlap</span><div class="flex items-center gap-1"><span id="lbl-ov" class="tabular-nums text-cyan-300 font-semibold mr-1">${state.mosaicOverlap}%</span>${[-5,-1,1,5].map(v=>`<button data-ov="${v}" class="ov-step px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px]">${v>0?'+'+v:v}</button>`).join('')}</div></div><input id="inp-ov-slider" type="range" min="0" max="50" value="${state.mosaicOverlap}" /></div>
+            <div class="space-y-2 pt-1">
+              <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Spherical sky projection</span><div id="tgl-rotproj-m" class="z-toggle ${state.rotationProjection?'active':''}"></div></div>
+              <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Rotate panes to preserve alignment</span><div id="tgl-mrot" class="z-toggle ${state.mosaicRotatePanes?'active':''}"></div></div>
+              <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Include center coordinates</span><div id="tgl-mctr" class="z-toggle ${state.mosaicIncludeCenter?'active':''}"></div></div>
+              <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Epoch</span><div class="flex bg-[var(--bg-input)] rounded-full p-0.5 border border-slate-400/20"><button data-ep="J2000" class="ep-btn px-2.5 py-0.5 rounded-full text-[11px] ${state.epoch==='J2000'?'bg-cyan-400 text-slate-950 font-semibold':'text-slate-400'}">J2000</button><button data-ep="JNow" class="ep-btn px-2.5 py-0.5 rounded-full text-[11px] ${state.epoch==='JNow'?'bg-cyan-400 text-slate-950 font-semibold':'text-slate-400'}">JNow</button></div></div>
+            </div>
+            <div class="max-h-36 overflow-y-auto border border-slate-400/15 rounded-xl">
+              <table class="w-full text-[11px] tabular-nums">
+                <thead class="bg-white/5 text-slate-400 sticky top-0"><tr><th class="text-left px-2 py-1.5">PANE</th><th class="text-left px-2 py-1.5">RA</th><th class="text-left px-2 py-1.5">DEC</th><th class="text-right px-2 py-1.5">PA</th></tr></thead>
+                <tbody class="divide-y divide-white/5">${panes.map(p=>{const pc=getDisplayCoords(p.ra,p.dec);return `<tr><td class="px-2 py-1">${p.index}</td><td class="px-2 py-1">${formatRA(pc.ra)}</td><td class="px-2 py-1">${formatDEC(pc.dec)}</td><td class="px-2 py-1 text-right">${p.pa.toFixed(1)}°</td></tr>`;}).join('')}</tbody>
+              </table>
+            </div>
+            <div class="flex gap-2">
+              <button id="btn-dl-csv" class="flex-1 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs">Download CSV</button>
+              <button id="btn-copy-csv" class="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs">Copy CSV</button>
+            </div>
+            <p class="text-[10px] text-slate-400">CSV format compatible with N.I.N.A., ASIAIR, APT, StellaMate &amp; Astromatic.</p>
+          `;
+          bindMosaic();
+          break;
+        }
+
+        case 'target': {
+          title.textContent = 'TARGET SEARCH';
+          const d = getDisplayCoords(state.viewRA, state.viewDEC);
+          const tr = getTransitInfo(state.viewRA, state.viewDEC, state.obsLat, state.obsLon);
+          const nowAlt = getAltAz(state.viewRA, state.viewDEC, state.obsLat, state.obsLon);
+          body.innerHTML = `
+            <div class="relative">
+              <input id="inp-search" type="text" placeholder="Search M42, Rosette, Heart..." value="${state.targetName}" class="w-full bg-[var(--bg-input)] border border-slate-400/20 rounded-xl pl-8 pr-8 py-2 text-xs text-white outline-none focus:border-cyan-400" />
+              <i data-lucide="search" class="w-4 h-4 text-cyan-400 absolute left-2.5 top-2"></i>
+              <button id="btn-clr-s" class="text-slate-400 hover:text-white absolute right-2.5 top-2"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="dso-list" class="max-h-36 overflow-y-auto space-y-1"></div>
+            <div class="space-y-1.5 pt-2 border-t border-slate-400/15">
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-400 w-9">RA</span><input id="inp-ra" value="${formatRA(d.ra)}" class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-xs tabular-nums" /><button id="btn-go-rd" class="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 text-xs font-semibold">Go</button></div>
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-400 w-9">DEC</span><input id="inp-dec" value="${formatDEC(d.dec)}" class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-xs tabular-nums" /><button id="btn-cp-rd" class="p-1 rounded-lg bg-white/10 text-slate-300"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div>
+              <div class="flex justify-between items-center pt-1 text-[11px] tabular-nums">
+                <span class="text-slate-400">Alt <b class="${nowAlt.alt>20?'text-cyan-300':'text-amber-400'}">${nowAlt.alt.toFixed(0)}°</b> · ${getCompass(nowAlt.az)}</span>
+                <span class="text-slate-400">Transit ${tr.transitTime.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span>
+              </div>
+            </div>
+            <div class="rounded-xl bg-black/35 border border-slate-400/15 p-2">${buildAltSVG(tr.samples)}</div>
+            <div class="grid grid-cols-2 gap-1.5 text-xs">
+              <input id="inp-lat" type="number" step="0.01" value="${state.obsLat}" class="bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 tabular-nums" placeholder="Lat" />
+              <input id="inp-lon" type="number" step="0.01" value="${state.obsLon}" class="bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 tabular-nums" placeholder="Lon" />
+            </div>
+          `;
+          bindTarget();
+          break;
+        }
+
+        case 'survey': {
+          title.textContent = 'SKY SURVEY';
+          resetBtn.classList.remove('hidden');
+          body.innerHTML = `
+            <select id="inp-survey" class="w-full bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-2 text-xs text-white outline-none focus:border-cyan-400">
+              ${SURVEYS.map(sv => `<option value="${sv.id}" ${sv.id===state.surveyId?'selected':''}>${sv.name}</option>`).join('')}
+            </select>
+            <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Annotated DSO markers</span><div id="tgl-ann" class="z-toggle ${state.surveyAnnotated?'active':''}"></div></div>
+            <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Inverted (negative)</span><div id="tgl-inv" class="z-toggle ${state.surveyInverted?'active':''}"></div></div>
+            <div class="space-y-2.5 pt-2 border-t border-slate-400/15">
+              <div class="flex items-center gap-2.5"><i data-lucide="sun" class="w-4 h-4 text-slate-400"></i><input id="inp-br" type="range" min="20" max="220" value="${state.surveyBrightness}" /><span id="l-br" class="text-xs w-10 text-right tabular-nums">${state.surveyBrightness}%</span></div>
+              <div class="flex items-center gap-2.5"><i data-lucide="contrast" class="w-4 h-4 text-slate-400"></i><input id="inp-ct" type="range" min="30" max="240" value="${state.surveyContrast}" /><span id="l-ct" class="text-xs w-10 text-right tabular-nums">${state.surveyContrast}%</span></div>
+              <div class="flex items-center gap-2.5"><i data-lucide="droplet" class="w-4 h-4 text-slate-400"></i><input id="inp-st" type="range" min="0" max="220" value="${state.surveySaturation}" /><span id="l-st" class="text-xs w-10 text-right tabular-nums">${state.surveySaturation}%</span></div>
+            </div>
+            <p class="text-[10px] text-slate-400">Powered by Aladin Lite v3 WebGL2 progressive HiPS sky tiles.</p>
+          `;
+          document.getElementById('inp-survey').onchange = (e) => { setSurvey(e.target.value); updateStatusPills(); };
+          document.getElementById('tgl-ann').onclick = (e) => { state.surveyAnnotated = !state.surveyAnnotated; e.currentTarget.classList.toggle('active', state.surveyAnnotated); renderOverlay(); };
+          document.getElementById('tgl-inv').onclick = (e) => { state.surveyInverted = !state.surveyInverted; e.currentTarget.classList.toggle('active', state.surveyInverted); applySurveyFilters(); };
+          document.getElementById('inp-br').oninput = (e) => { state.surveyBrightness = +e.target.value; document.getElementById('l-br').textContent = state.surveyBrightness+'%'; applySurveyFilters(); };
+          document.getElementById('inp-ct').oninput = (e) => { state.surveyContrast = +e.target.value; document.getElementById('l-ct').textContent = state.surveyContrast+'%'; applySurveyFilters(); };
+          document.getElementById('inp-st').oninput = (e) => { state.surveySaturation = +e.target.value; document.getElementById('l-st').textContent = state.surveySaturation+'%'; applySurveyFilters(); };
+          break;
+        }
+
+        case 'comet': {
+          title.textContent = 'COMET OVERLAY';
+          resetBtn.classList.remove('hidden');
+          body.innerHTML = `
+            <div class="flex justify-between items-center text-xs"><span class="text-slate-200 font-medium">Draw comet</span><div id="tgl-cm" class="z-toggle ${state.cometEnabled?'active':''}"></div></div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <label class="text-slate-400">RA (°)<input id="cm-ra" type="number" step="0.01" value="${state.cometRA.toFixed(2)}" class="w-full mt-0.5 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-white tabular-nums" /></label>
+              <label class="text-slate-400">DEC (°)<input id="cm-dec" type="number" step="0.01" value="${state.cometDEC.toFixed(2)}" class="w-full mt-0.5 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-white tabular-nums" /></label>
+            </div>
+            <button id="cm-go" class="text-xs text-cyan-300 hover:underline font-medium">Jump to comet coordinates</button>
+            <div class="flex justify-between items-center text-xs"><span class="text-slate-300">Coma diameter (′)</span><input id="cm-coma" type="number" value="${state.cometComaArcmin}" class="w-20 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-right text-white tabular-nums" /></div>
+            <div class="stat-tile space-y-2">
+              <div class="flex justify-between items-center text-xs"><span class="text-amber-300 font-semibold">Dust Tail</span><div id="tgl-cd" class="z-toggle ${state.cometDustEnabled?'active':''}"></div></div>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <label class="text-slate-400">Len (°)<input id="cd-l" type="number" step="0.5" value="${state.cometDustLenDeg}" class="w-full mt-0.5 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-white" /></label>
+                <label class="text-slate-400">PA (°)<input id="cd-p" type="number" step="1" value="${state.cometDustPA}" class="w-full mt-0.5 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-white" /></label>
+              </div>
+            </div>
+            <div class="stat-tile space-y-2">
+              <div class="flex justify-between items-center text-xs"><span class="text-sky-300 font-semibold">Ion Tail</span><div id="tgl-ci" class="z-toggle ${state.cometIonEnabled?'active':''}"></div></div>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <label class="text-slate-400">Len (°)<input id="ci-l" type="number" step="0.5" value="${state.cometIonLenDeg}" class="w-full mt-0.5 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-white" /></label>
+                <label class="text-slate-400">PA (°)<input id="ci-p" type="number" step="0.5" value="${state.cometIonPA}" class="w-full mt-0.5 bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-1.5 py-1 text-white" /></label>
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400">Data source: <a href="https://cobs.si/" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline">cobs.si</a></p>
+          `;
+          document.getElementById('tgl-cm').onclick = (e) => { state.cometEnabled = !state.cometEnabled; e.currentTarget.classList.toggle('active', state.cometEnabled); renderOverlay(); };
+          document.getElementById('cm-ra').oninput = (e) => { state.cometRA = normRA(+e.target.value||0); renderOverlay(); };
+          document.getElementById('cm-dec').oninput = (e) => { state.cometDEC = clampDEC(+e.target.value||0); renderOverlay(); };
+          document.getElementById('cm-go').onclick = () => { state.viewRA = state.cometRA; state.viewDEC = state.cometDEC; state.cometEnabled = true; syncAladinView(true); refreshAll(); renderPanel(); };
+          document.getElementById('cm-coma').oninput = (e) => { state.cometComaArcmin = Math.max(1, +e.target.value||20); renderOverlay(); };
+          document.getElementById('tgl-cd').onclick = (e) => { state.cometDustEnabled = !state.cometDustEnabled; e.currentTarget.classList.toggle('active', state.cometDustEnabled); renderOverlay(); };
+          document.getElementById('cd-l').oninput = (e) => { state.cometDustLenDeg = Math.max(0.1, +e.target.value||3); renderOverlay(); };
+          document.getElementById('cd-p').oninput = (e) => { state.cometDustPA = +e.target.value||0; renderOverlay(); };
+          document.getElementById('tgl-ci').onclick = (e) => { state.cometIonEnabled = !state.cometIonEnabled; e.currentTarget.classList.toggle('active', state.cometIonEnabled); renderOverlay(); };
+          document.getElementById('ci-l').oninput = (e) => { state.cometIonLenDeg = Math.max(0.1, +e.target.value||3); renderOverlay(); };
+          document.getElementById('ci-p').oninput = (e) => { state.cometIonPA = +e.target.value||0; renderOverlay(); };
+          break;
+        }
+
+        case 'lists': {
+          title.textContent = 'OBSERVING LISTS';
+          const list = state.lists.find(l => l.id === state.activeListId) || state.lists[0];
+          body.innerHTML = `
+            <div class="space-y-1.5">
+              <input id="l-tname" value="${state.targetName}" class="w-full bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+              <div class="flex gap-1.5">
+                <select id="l-sel" class="flex-1 bg-[var(--bg-input)] border border-slate-400/20 rounded-xl px-2 py-2 text-xs text-white">${state.lists.map(l=>`<option value="${l.id}" ${l.id===list.id?'selected':''}>${l.name} (${l.items.length})</option>`).join('')}</select>
+                <button id="l-save" class="px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-semibold text-xs">Save</button>
+              </div>
+              <button id="l-new" class="w-full py-1.5 rounded-xl border border-slate-400/20 bg-white/5 hover:bg-white/10 text-xs text-slate-200">+ New list</button>
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-slate-400/15 max-h-48 overflow-y-auto">
+              ${list.items.length === 0 ? `<div class="text-xs text-slate-500 text-center py-4">No saved framings yet.</div>` : list.items.map(it => `
+                <div class="stat-tile flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0"><div class="font-medium text-white truncate">${it.name}</div><div class="text-[10px] text-slate-400 tabular-nums">${formatRA(it.ra,true)}, ${formatDEC(it.dec)} · PA ${it.pa.toFixed(0)}°</div></div>
+                  <div class="flex gap-1 shrink-0"><button data-jump="${it.id}" class="l-jump px-2 py-1 rounded-lg bg-cyan-400/20 text-cyan-200 text-[10px]">Load</button><button data-del="${it.id}" class="l-del p-1 text-slate-400 hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>
+                </div>`).join('')}
+            </div>
+          `;
+          document.getElementById('l-sel').onchange = (e) => { state.activeListId = e.target.value; renderPanel(); };
+          document.getElementById('l-save').onclick = () => {
+            const name = document.getElementById('l-tname').value.trim() || state.targetName;
+            list.items.unshift({ id: 'it-'+Date.now(), name, ra: state.viewRA, dec: state.viewDEC, pa: state.positionAngle, cols: state.mosaicCols, rows: state.mosaicRows });
+            saveData(STORAGE_KEYS.lists, state.lists); renderPanel(); showToast(`Saved "${name}"`);
+          };
+          document.getElementById('l-new').onclick = () => {
+            const id = 'list-'+Date.now();
+            state.lists.push({ id, name: `Observing List #${state.lists.length+1}`, items: [] });
+            state.activeListId = id; saveData(STORAGE_KEYS.lists, state.lists); renderPanel();
+          };
+          body.querySelectorAll('.l-jump').forEach(b => b.onclick = () => {
+            const it = list.items.find(x => x.id === b.dataset.jump); if (!it) return;
+            state.targetName = it.name; state.viewRA = it.ra; state.viewDEC = it.dec; state.positionAngle = it.pa; state.mosaicCols = it.cols; state.mosaicRows = it.rows;
+            syncAladinView(true); refreshAll(); showToast(`Loaded "${it.name}"`);
+          });
+          body.querySelectorAll('.l-del').forEach(b => b.onclick = () => {
+            list.items = list.items.filter(x => x.id !== b.dataset.del); saveData(STORAGE_KEYS.lists, state.lists); renderPanel();
+          });
+          break;
+        }
+
+        case 'display': {
+          title.textContent = 'DISPLAY & OVERLAYS';
+          resetBtn.classList.remove('hidden');
+          body.innerHTML = `
+            <div class="stat-tile flex justify-between items-center text-xs mb-1">
+              <div>
+                <div class="font-semibold text-cyan-300">Rotation projection (spherical)</div>
+                <div class="text-[10px] text-slate-400">Curve frame with meridian convergence</div>
+              </div>
+              <div data-k="rotationProjection" class="d-tgl z-toggle ${state.rotationProjection?'active':''}"></div>
+            </div>
+            <div class="space-y-2.5">
+              ${[
+                ['showReticle','Center reticle'],
+                ['showFOV','FOV annotation'],
+                ['showCoords','Coordinates annotation'],
+                ['showPixelScale','Pixel scale (″/px)'],
+                ['showPA','Position angle annotation'],
+                ['showRayleigh','Rayleigh limit'],
+                ['showDawes','Dawes limit']
+              ].map(([k, lbl]) => `<div class="flex justify-between items-center text-xs"><span class="text-slate-300">${lbl}</span><div data-k="${k}" class="d-tgl z-toggle ${state[k]?'active':''}"></div></div>`).join('')}
+              <div class="flex justify-between items-center text-xs pt-2 border-t border-slate-400/15"><span class="text-slate-300">Grid guide</span><select id="d-grid" class="bg-[var(--bg-input)] border border-slate-400/20 rounded-lg px-2 py-1 text-white"><option value="none" ${state.gridGuide==='none'?'selected':''}>None</option><option value="thirds" ${state.gridGuide==='thirds'?'selected':''}>Rule of thirds</option><option value="golden" ${state.gridGuide==='golden'?'selected':''}>Golden ratio</option><option value="crosshair" ${state.gridGuide==='crosshair'?'selected':''}>Crosshair</option><option value="diagonal" ${state.gridGuide==='diagonal'?'selected':''}>Diagonal</option></select></div>
+              <div class="space-y-1"><div class="flex justify-between text-xs"><span class="text-slate-300">Border dimming</span><span id="l-dim" class="tabular-nums text-slate-400">${Math.round(state.externalDimming*100)}%</span></div><input id="d-dim" type="range" min="0" max="0.95" step="0.05" value="${state.externalDimming}" /></div>
+            </div>
+          `;
+          body.querySelectorAll('.d-tgl').forEach(t => t.onclick = () => { const k = t.dataset.k; state[k] = !state[k]; t.classList.toggle('active', state[k]); renderOverlay(); });
+          document.getElementById('d-grid').onchange = (e) => { state.gridGuide = e.target.value; renderOverlay(); };
+          document.getElementById('d-dim').oninput = (e) => { state.externalDimming = +e.target.value; document.getElementById('l-dim').textContent = Math.round(state.externalDimming*100)+'%'; renderOverlay(); };
+          break;
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function bindOptics(scopes) {
+      document.getElementById('inp-scope-preset').onchange = (e) => {
+        const p = scopes.find(x => x.id === e.target.value);
+        if (!p) return;
+        state.scopePreset = p.id; state.focalLength = p.fl; state.aperture = p.aperture;
+        state.obstructionPct = p.obstruction || 0; state.barlowEnabled = !!p.barlowEnabled; state.barlowFactor = p.barlow || 1;
+        renderPanel(); fitFraming(); refreshAll();
+      };
+      const delBtn = document.getElementById('btn-del-scope');
+      if (delBtn) delBtn.onclick = () => {
+        state.customScopes = state.customScopes.filter(x => x.id !== state.scopePreset);
+        saveData(STORAGE_KEYS.scopes, state.customScopes);
+        state.scopePreset = BUILTIN_SCOPES[0].id;
+        renderPanel(); refreshAll(); showToast('Deleted custom scope');
+      };
+      document.getElementById('inp-fl').oninput = (e) => { state.focalLength = Math.max(10, +e.target.value||420); refreshAll(); };
+      document.getElementById('inp-ap').oninput = (e) => { const v = Math.max(1, +e.target.value||72); state.aperture = state.apertureUnit==='in'?v*25.4:v; refreshAll(); };
+      document.getElementById('inp-ap-unit').onchange = (e) => { state.apertureUnit = e.target.value; renderPanel(); };
+      document.getElementById('inp-barlow').oninput = (e) => { state.barlowFactor = Math.max(0.2, Math.min(5, +e.target.value||1)); refreshAll(); };
+      document.getElementById('tgl-barlow').onclick = (e) => { state.barlowEnabled = !state.barlowEnabled; e.currentTarget.classList.toggle('active', state.barlowEnabled); refreshAll(); };
+      document.getElementById('inp-obs').oninput = (e) => { state.obstructionPct = Math.max(0, Math.min(60, +e.target.value||0)); refreshAll(); };
+      document.getElementById('btn-save-scope').onclick = () => {
+        const name = document.getElementById('inp-new-scope-name').value.trim();
+        if (!name) { showToast('Enter a name for your scope first'); return; }
+        const id = 'cs-' + Date.now();
+        state.customScopes.push({ id, name, fl: state.focalLength, aperture: state.aperture, obstruction: state.obstructionPct, barlowEnabled: state.barlowEnabled, barlow: state.barlowFactor });
+        saveData(STORAGE_KEYS.scopes, state.customScopes);
+        state.scopePreset = id;
+        renderPanel(); showToast(`Saved "${name}" to My Scopes`);
+      };
+    }
+
+    function bindSensor() {
+      const cams = getAllCameras();
+      document.getElementById('inp-cam-preset').onchange = (e) => {
+        const p = cams.find(x => x.id === e.target.value); if (!p) return;
+        state.camPreset = p.id; state.sensorW = p.w; state.sensorH = p.h; state.resW = p.rw; state.resH = p.rh;
+        renderPanel(); fitFraming(); refreshAll();
+      };
+      const delCam = document.getElementById('btn-del-cam');
+      if (delCam) delCam.onclick = () => {
+        state.customCameras = state.customCameras.filter(x => x.id !== state.camPreset);
+        saveData(STORAGE_KEYS.cameras, state.customCameras);
+        state.camPreset = BUILTIN_CAMERAS[0].id; renderPanel(); refreshAll(); showToast('Deleted custom camera');
+      };
+      document.getElementById('btn-save-cam').onclick = () => {
+        const name = document.getElementById('inp-new-cam-name').value.trim();
+        if (!name) { showToast('Enter a camera name first'); return; }
+        const id = 'cc-' + Date.now();
+        state.customCameras.push({ id, name, w: state.sensorW, h: state.sensorH, rw: state.resW, rh: state.resH });
+        saveData(STORAGE_KEYS.cameras, state.customCameras);
+        state.camPreset = id; renderPanel(); showToast(`Saved "${name}"`);
+      };
+      document.getElementById('inp-sw').oninput = (e) => { state.sensorW = Math.max(1, +e.target.value||11.2); refreshAll(); };
+      document.getElementById('inp-sh').oninput = (e) => { state.sensorH = Math.max(1, +e.target.value||6.3); refreshAll(); };
+      document.getElementById('inp-rw').oninput = (e) => { state.resW = Math.max(100, +e.target.value||3840); refreshAll(); };
+      document.getElementById('inp-rh').oninput = (e) => { state.resH = Math.max(100, +e.target.value||2160); refreshAll(); };
+      document.querySelectorAll('.bin-btn').forEach(b => b.onclick = () => { state.binning = +b.dataset.bin; renderPanel(); refreshAll(); });
+      document.getElementById('inp-crop').oninput = (e) => {
+        state.crop = +e.target.value; const s = computeStats();
+        document.getElementById('lbl-crop').textContent = state.crop.toFixed(1)+'×';
+        document.getElementById('lbl-fres').textContent = `${s.finalResW} × ${s.finalResH}`;
+        refreshAll();
+      };
+
+      const syncPA = (val) => {
+        state.positionAngle = normRA(val);
+        document.getElementById('inp-pa').value = state.positionAngle.toFixed(1);
+        document.getElementById('inp-pa-slider').value = state.positionAngle;
+        const eq = state.positionAngle > 0 ? (state.positionAngle - 360).toFixed(1) : '0.0';
+        document.getElementById('lbl-pa-eq').textContent = `eq. ${eq}°`;
+        refreshAll();
+      };
+      document.getElementById('inp-pa').oninput = (e) => syncPA(+e.target.value || 0);
+      document.getElementById('inp-pa-slider').oninput = (e) => syncPA(+e.target.value || 0);
+      // WHOLE-DEGREE SNAP: e.g. 143.6 + (+1) => Math.round(143.6) + 1 = 145!
+      document.querySelectorAll('.pa-step').forEach(btn => {
+        btn.onclick = () => {
+          const step = Number(btn.dataset.pa);
+          syncPA(Math.round(state.positionAngle) + step);
+        };
+      });
+    }
+
+    function bindMosaic() {
+      document.getElementById('inp-mcols').onchange = (e) => { state.mosaicCols = +e.target.value; renderPanel(); fitFraming(); refreshAll(); };
+      document.getElementById('inp-mrows').onchange = (e) => { state.mosaicRows = +e.target.value; renderPanel(); fitFraming(); refreshAll(); };
+      const setOv = (v) => { state.mosaicOverlap = Math.max(0, Math.min(50, v)); document.getElementById('lbl-ov').textContent = state.mosaicOverlap+'%'; document.getElementById('inp-ov-slider').value = state.mosaicOverlap; refreshAll(); };
+      document.getElementById('inp-ov-slider').oninput = (e) => setOv(+e.target.value);
+      document.querySelectorAll('.ov-step').forEach(b => b.onclick = () => setOv(state.mosaicOverlap + +b.dataset.ov));
+      document.getElementById('tgl-rotproj-m').onclick = (e) => { state.rotationProjection = !state.rotationProjection; e.currentTarget.classList.toggle('active', state.rotationProjection); renderOverlay(); };
+      document.getElementById('tgl-mrot').onclick = (e) => { state.mosaicRotatePanes = !state.mosaicRotatePanes; e.currentTarget.classList.toggle('active', state.mosaicRotatePanes); renderPanel(); renderOverlay(); };
+      document.getElementById('tgl-mctr').onclick = (e) => { state.mosaicIncludeCenter = !state.mosaicIncludeCenter; e.currentTarget.classList.toggle('active', state.mosaicIncludeCenter); };
+      document.querySelectorAll('.ep-btn').forEach(b => b.onclick = () => { state.epoch = b.dataset.ep; renderPanel(); refreshAll(); });
+      document.getElementById('btn-copy-csv').onclick = () => copyText(generateMosaicCSV(), 'Mosaic CSV copied');
+      document.getElementById('btn-dl-csv').onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([generateMosaicCSV()], { type: 'text/csv' }));
+        a.download = `zenith_${state.targetName.replace(/[^a-z0-9]+/gi,'_')}_${state.mosaicCols}x${state.mosaicRows}.csv`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        showToast('Mosaic CSV downloaded');
+      };
+    }
+
+    function bindTarget() {
+      const inp = document.getElementById('inp-search');
+      const box = document.getElementById('dso-list');
+      const render = (q) => {
+        q = (q || '').trim().toLowerCase();
+        box.innerHTML = DSO_CATALOG.filter(d => !q || d.name.toLowerCase().includes(q) || d.id.toLowerCase().includes(q) || d.alt.toLowerCase().includes(q)).slice(0, 12).map(d => `
+          <button data-d="${d.id}" class="dso-b w-full flex justify-between items-center px-2.5 py-1.5 rounded-xl bg-white/[0.03] hover:bg-cyan-400/15 text-left transition">
+            <div><div class="text-xs font-medium text-white">${d.name} <span class="text-slate-400 font-normal">(${d.id})</span></div><div class="text-[10px] text-slate-400">${d.type} · ${d.sizeArcmin[0]}′×${d.sizeArcmin[1]}′</div></div>
+            <span class="text-[10px] text-cyan-300 font-semibold">Go</span>
+          </button>`).join('');
+        box.querySelectorAll('.dso-b').forEach(b => b.onclick = () => {
+          const d = DSO_CATALOG.find(x => x.id === b.dataset.d);
+          state.targetName = d.name; state.targetRA = d.ra; state.targetDEC = d.dec; state.viewRA = d.ra; state.viewDEC = d.dec;
+          fitFraming(); renderPanel(); refreshAll(); showToast(`Centered on ${d.name}`);
+        });
+      };
+      render('');
+      inp.oninput = (e) => render(e.target.value);
+      document.getElementById('btn-clr-s').onclick = () => { inp.value = ''; render(''); inp.focus(); };
+      document.getElementById('btn-go-rd').onclick = () => {
+        const ra = parseRAInput(document.getElementById('inp-ra').value), dec = parseDECInput(document.getElementById('inp-dec').value);
+        if (ra !== null && dec !== null) { state.viewRA = ra; state.viewDEC = dec; state.targetName = 'Custom Coords'; syncAladinView(true); refreshAll(); }
+      };
+      document.getElementById('btn-cp-rd').onclick = () => { const d = getDisplayCoords(state.viewRA, state.viewDEC); copyText(`${formatRA(d.ra)}, ${formatDEC(d.dec)} (${state.epoch})`, 'Coordinates copied'); };
+      document.getElementById('inp-lat').onchange = (e) => { state.obsLat = Math.max(-89, Math.min(89, +e.target.value||49.25)); state.obsName = `${state.obsLat.toFixed(2)}°, ${state.obsLon.toFixed(2)}°`; renderPanel(); refreshAll(); };
+      document.getElementById('inp-lon').onchange = (e) => { state.obsLon = Math.max(-180, Math.min(180, +e.target.value||-122.98)); state.obsName = `${state.obsLat.toFixed(2)}°, ${state.obsLon.toFixed(2)}°`; renderPanel(); refreshAll(); };
+    }
+
+    function buildAltSVG(samples) {
+      const W = 290, H = 68;
+      const pts = samples.map((s, i) => `${((i/(samples.length-1))*W).toFixed(1)},${(H-((s.alt+90)/180)*H).toFixed(1)}`).join(' ');
+      const nx = (6/24)*W;
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-[68px] block"><line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="rgba(148,163,184,0.25)" stroke-dasharray="3,3"/><line x1="${nx}" y1="0" x2="${nx}" y2="${H}" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="3,3"/><polyline fill="none" stroke="#22d3ee" stroke-width="2" points="${pts}"/><text x="${nx+4}" y="10" fill="#fbbf24" font-size="9" font-family="Inter,sans-serif">NOW</text></svg>`;
+    }
+
+    document.getElementById('drawer-reset-btn').onclick = () => {
+      if (state.activePanel === 'survey') { state.surveyBrightness = 100; state.surveyContrast = 100; state.surveySaturation = 100; state.surveyInverted = false; state.surveyAnnotated = false; setSurvey('P/DSS2/color'); applySurveyFilters(); }
+      else if (state.activePanel === 'mosaic') { state.mosaicCols = 1; state.mosaicRows = 1; state.mosaicOverlap = 10; state.mosaicRotatePanes = false; state.mosaicIncludeCenter = false; }
+      else if (state.activePanel === 'comet') { state.cometEnabled = false; }
+      else if (state.activePanel === 'display') { state.rotationProjection = true; state.showReticle = false; state.showFOV = true; state.showCoords = false; state.showPixelScale = true; state.showPA = false; state.showRayleigh = true; state.showDawes = false; state.gridGuide = 'none'; state.externalDimming = 0; }
+      renderPanel(); refreshAll();
+    };
+
+    // =========================================================================
+    // 7. INIT
+    // =========================================================================
+    function init() {
+      ['camera','eyepiece','binoculars'].forEach(m => {
+        document.getElementById(`mode-${m}`).onclick = () => {
+          state.mode = m; fitFraming();
+          if (state.activePanel === 'sensor') renderPanel();
+          refreshAll();
+        };
+      });
+      document.querySelectorAll('.tool-btn').forEach(b => b.onclick = () => openPanel(b.dataset.panel));
+      document.getElementById('drawer-close-btn').onclick = closePanel;
+
+      const sd = document.getElementById('stats-drawer');
+      if (state.statsOpen) { sd.classList.remove('hidden'); renderStats(); }
+      document.getElementById('btn-toggle-stats').onclick = () => {
+        state.statsOpen = !state.statsOpen;
+        if (state.statsOpen && window.innerWidth < 640) closePanel();
+        sd.classList.toggle('hidden', !state.statsOpen);
+        if (state.statsOpen) renderStats();
+      };
+      document.getElementById('stats-close-btn').onclick = () => { state.statsOpen = false; sd.classList.add('hidden'); };
+
+      document.getElementById('btn-fullscreen').onclick = () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.();
+      };
+      document.getElementById('btn-zoom-in').onclick = () => { state.skyFovDeg = Math.max(0.25, state.skyFovDeg / 1.35); syncAladinView(false); refreshAll(); };
+      document.getElementById('btn-zoom-out').onclick = () => { state.skyFovDeg = Math.min(45, state.skyFovDeg * 1.35); syncAladinView(false); refreshAll(); };
+      document.getElementById('btn-fit-fov').onclick = fitFraming;
+      document.getElementById('btn-reset-view').onclick = () => { state.viewRA = state.targetRA; state.viewDEC = state.targetDEC; fitFraming(); refreshAll(); };
+      const cp = () => { const d = getDisplayCoords(state.viewRA, state.viewDEC); copyText(`${formatRA(d.ra)}, ${formatDEC(d.dec)} (${state.epoch})`, 'Coordinates copied'); };
+      document.getElementById('btn-copy-top-coords').onclick = cp;
+      document.getElementById('btn-copy-mobile-coords').onclick = cp;
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      updateDockChips();
+      updateStatusPills();
+      initAladin();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    init();
+  </script>
+</body>
+</html>
