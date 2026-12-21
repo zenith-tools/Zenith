@@ -1,4 +1,4 @@
-
+[zenith-banner.png]
 
 # Zenith
 
